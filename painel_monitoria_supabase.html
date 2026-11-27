@@ -39,8 +39,13 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 .cal .z{background:var(--bg)}
 .cl{background:var(--card);min-height:96px}.cl.dim{opacity:.3}.cl.fu{background:var(--bg)}
 .cl .n{font-size:20px;font-weight:700;line-height:1}.cl .w{font-size:10px;color:var(--mu);margin-bottom:5px}
-.cl .e{font-size:12px;border-left:3px solid;padding-left:5px;margin:2px 0}
-.e.u{border-color:var(--ur)}.e.r{border-color:var(--ru)}.e.p{border-color:var(--rp);font-weight:700}
+.cl .e{font-size:12px;margin:2px 0;display:flex;align-items:center;gap:5px}
+.e::before,.mk{content:"";flex:none;display:inline-block;width:9px;height:9px;box-sizing:border-box;border:2px solid transparent}
+.mk{vertical-align:-1px;margin-right:4px}
+.e.u::before,.mk.u{background:var(--ur);border-color:var(--ur);border-radius:1px}
+.e.r::before,.mk.r{background:transparent;border-color:var(--ru);border-radius:50%}
+.e.p::before,.mk.p{background:var(--rp);border-color:var(--rp);border-radius:50%}
+.e.p{font-weight:700}
 .cl .m{margin-top:6px;font-weight:700;font-size:13px;background:var(--pr);border-radius:4px;padding:3px 5px}
 .fu .f{font-size:11px;font-weight:700;color:var(--fu);margin-top:6px}
 .bn{padding:10px 12px;border-radius:8px;font-weight:700;margin-bottom:8px}.bn.lk{background:var(--erb);color:var(--er)}.bn.op{background:var(--okb);color:var(--ok)}
@@ -52,7 +57,8 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
  body{font-size:10pt}
  main{max-width:none;margin:0;padding:0}
  #lgn,#aus,.tabs,#t-srt,#t-upl,#cb .card .flt,#prt,#pd,#opd,
- #t-cal>h2:not(#ct),#t-cal>.lg{display:none!important}
+ #t-cal>h2:not(#ct){display:none!important}
+ .lg{color:#000!important;margin:0 0 3mm!important;font-size:8pt!important}
  #t-cal{display:block!important}
  #t-cal>.card{display:none!important}
  #ct{display:block!important;color:#000!important;margin:0 0 5mm!important}
@@ -64,7 +70,9 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
  .cl.dim{opacity:1!important}
  .cl .n,.cl .w,.cl .e,.cl .m,.fu .f{color:#000!important}
  .cl .m{background:#eee!important;border:1px solid #999!important}
- .cl .e{border-left-color:#555!important}
+ .cl .e::before,.mk{border-color:#000!important}
+ .cl .e.u::before,.cl .e.p::before,.mk.u,.mk.p{background:#000!important}
+ .cl .e.r::before,.mk.r{background:transparent!important}
 }
 .lg{font-size:12px;color:var(--mu);margin:8px 0}
 .drop{border:1px dashed var(--bd);border-radius:8px;padding:12px;margin-bottom:10px}
@@ -95,7 +103,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 <div id="pm" class="lg" style="flex-basis:100%" role="status"></div></div>
 </div>
 <h2 id="ct" style="text-align:center"></h2>
-<div class="lg">Legenda: <b style="color:var(--ur)">▌Urbana</b> · <b style="color:var(--ru)">▌Rural</b> · <b style="color:var(--rp)">▌Rural prioritária</b></div>
+<div class="lg" id="lgd">Legenda: <b><span class="mk u"></span>Urbana</b> &nbsp;·&nbsp; <b><span class="mk r"></span>Rural (32 a 49)</b> &nbsp;·&nbsp; <b><span class="mk p"></span>Rural prioritária (25 a 30)</b></div>
 <div class="cw"><div class="cal" id="cal"></div></div>
 <h2>PDFs dos calendários originais</h2><div id="opd" style="display:flex;gap:8px;flex-wrap:wrap"></div>
 </section>
@@ -220,7 +228,15 @@ function saveDoc(doc,fn){doc.save(fn);msg('PDF gerado: '+fn)}
 function newDoc(o){const J=window.jspdf&&window.jspdf.jsPDF;if(!J){msg('Biblioteca de PDF não carregou. Recarregue a página.');return null}return new J({orientation:o,unit:'mm',format:'a4'})}
 const stamp=doc=>{const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.setTextColor(90);
  const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();doc.text('Gerado em '+new Date().toLocaleDateString('pt-BR')+' · Página '+i+' de '+n,w-8,h-4,{align:'right'})}};
-function legend(doc,x,y){[['u','Urbana'],['r','Rural'],['p','Rural prioritária']].forEach(([k,l])=>{doc.setFillColor(...CC[k]);doc.rect(x,y-2.4,2.6,2.6,'F');doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(0);doc.text(l,x+3.8,y);x+=doc.getTextWidth(l)+10})}
+function mark(doc,k,cx,cy,r){
+ // Urbana: quadrado preenchido · Rural 32-49: círculo só com borda · Rural prioritária 25-30: círculo preenchido
+ const lw=doc.getLineWidth();
+ doc.setDrawColor(0,0,0);doc.setFillColor(0,0,0);doc.setLineWidth(Math.max(.2,r*.32));
+ if(k==='u')doc.rect(cx-r,cy-r,2*r,2*r,'F');
+ else if(k==='r')doc.circle(cx,cy,r*.85,'S');
+ else doc.circle(cx,cy,r,'F');
+ doc.setLineWidth(lw);doc.setDrawColor(125,125,125)}
+function legend(doc,x,y){[['u','Urbana'],['r','Rural (32 a 49)'],['p','Rural prioritária (25 a 30)']].forEach(([k,l])=>{mark(doc,k,x+1.3,y-1.1,1.2);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(0);doc.text(l,x+4,y);x+=doc.getTextWidth(l)+12})}
 function pdfCal(){
  const doc=newDoc('landscape');if(!doc)return null;
  const[y,m]=view(),W=297,H=210,mg=8,cw=(W-2*mg)/7,first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay();
@@ -244,22 +260,26 @@ function pdfCal(){
  const rows=[];
  for(let d=1;d<=n;d++){const t=first+d-1,pos=off+d-1,r=Math.floor(pos/7);(rows[r]=rows[r]||new Array(7).fill(null))[pos%7]=t}
  for(let r=0;r<rows.length;r++)for(let c=0;c<7;c++)if(rows[r][c]===undefined)rows[r][c]=null;
- const info=t=>{if(t==null)return null;const x=G[t],st=x?sts(x):[],mon=x?(who[t]!=null?names[who[t]]:'a definir'):'';
-  doc.setFont('helvetica','bold');doc.setFontSize(7);const ml=x?doc.splitTextToSize('MONITOR: '+mon,cw-5):[];
-  return{t,x,st,ml,h:x?14+st.length*3.8+1+ml.length*3.3+3.5:19}};
- let yy=head();
- rows.forEach(row=>{const cells=row.map(info),h=Math.max(24,...cells.map(c=>c?c.h:0));
-  if(yy+h>H-10){doc.addPage();yy=head()}
+ // Compressão: s é o fator de escala (fontes e espaçamentos). Reduz até tudo caber em uma única folha.
+ const info=(t,s)=>{if(t==null)return null;const x=G[t],st=x?sts(x):[],mon=x?(who[t]!=null?names[who[t]]:'a definir'):'';
+  let ml=[];if(x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);ml=doc.splitTextToSize('MONITOR: '+mon,cw-5*s)}
+  return{t,x,st,ml,h:x?(14+st.length*3.8+1+ml.length*3.3+3.5)*s:19*s}};
+ const rowsH=s=>rows.map(row=>Math.max(24*s,...row.map(t=>{const c=info(t,s);return c?c.h:0})));
+ let yy=head();const bottom=H-9,avail=bottom-yy;
+ let s=1;while(s>.45&&rowsH(s).reduce((a,b)=>a+b,0)>avail)s=+(s-.02).toFixed(2);
+ const hs=rowsH(s);
+ rows.forEach((row,ri)=>{const cells=row.map(t=>info(t,s)),h=hs[ri];
+  if(yy+h>bottom+.5){doc.addPage();yy=head()}
   cells.forEach((c,i)=>{const x=mg+i*cw;doc.setDrawColor(125,125,125);doc.setFillColor(255,255,255);doc.setTextColor(0,0,0);doc.setLineWidth(.25);
    if(!c){doc.setFillColor(255,255,255);doc.rect(x,yy,cw,h,'FD');return}
    doc.setFillColor(255,255,255);doc.rect(x,yy,cw,h,'FD');
-   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,yy+6.5);
-   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(0,0,0);doc.text(WD[dt(c.t).getUTCDay()],x+2,yy+10);
-   if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(0,0,0);doc.text('FURO DE CALENDÁRIO',x+2,yy+15.5);return}
-   let ty=yy+14.5;
-   c.st.forEach(n=>{const k=c.x.k[n];doc.setFillColor(...CC[k]);doc.rect(x+2,ty-2.6,.9,3.2,'F');doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7);doc.text(KL[k]+': '+pad(n),x+3.8,ty);ty+=3.8});
-   ty+=0.5;const bh=c.ml.length*3.3+1.8;doc.setFillColor(238,238,238);doc.rect(x+1.5,ty-2.4,cw-3,bh,'F');
-   doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(0);c.ml.forEach((l,j)=>doc.text(l,x+2.5,ty+j*3.3))});
+   doc.setFont('helvetica','bold');doc.setFontSize(13*s);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,yy+6.5*s);
+   doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.setTextColor(0,0,0);doc.text(WD[dt(c.t).getUTCDay()],x+2,yy+10*s);
+   if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0,0,0);doc.text('FURO DE CALENDÁRIO',x+2,yy+15.5*s);return}
+   let ty=yy+14.5*s;
+   c.st.forEach(n=>{const k=c.x.k[n];mark(doc,k,x+3.2,ty-1.1*s,1.2*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7*s);doc.text(KL[k]+': '+pad(n),x+5.6,ty);ty+=3.8*s});
+   ty+=0.5*s;const bh=(c.ml.length*3.3+1.8)*s;doc.setFillColor(238,238,238);doc.rect(x+1.5,ty-2.4*s,cw-3,bh,'F');
+   doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0);c.ml.forEach((l,j)=>doc.text(l,x+2.5,ty+j*3.3*s))});
   yy+=h});
  stamp(doc);return doc}
 function pdfOne(i){
@@ -270,16 +290,20 @@ function pdfOne(i){
  doc.setFontSize(13);doc.text(MES[m]+' DE '+y,W/2,mg+35,{align:'center'});legend(doc,mg,mg+43);
  doc.setLineWidth(.5);doc.line(mg,mg+46,W-mg,mg+46);let yy=mg+52;
  if(!ds.length){doc.setFont('helvetica','normal');doc.setFontSize(12);doc.text(state?'Sem responsabilidades neste mês.':'Distribuição ainda não realizada.',mg,yy+6)}
- ds.forEach(x=>{const st=sts(x),h=Math.max(20,10+st.length*7);
+ // Compressão: reduz fontes e espaçamentos até tudo caber em uma única folha.
+ const hOf=(x,s)=>Math.max(20,10+sts(x).length*7)*s,gap=4;
+ const need=s=>ds.reduce((a,x)=>a+hOf(x,s)+gap*s,0)+(ds.length?10*s:0),avail=H-14-yy;
+ let s=1;while(s>.4&&need(s)>avail)s=+(s-.02).toFixed(2);
+ ds.forEach(x=>{const st=sts(x),h=hOf(x,s);
   if(yy+h>H-14){doc.addPage();yy=mg}
   doc.setDrawColor(125,125,125);doc.setLineWidth(.3);doc.rect(mg,yy,W-2*mg,h);doc.setFillColor(245,245,245);doc.rect(mg,yy,52,h,'FD');
-  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(0);doc.text(fd(x.t),mg+3,yy+9);
-  doc.setFontSize(10);doc.text(WD[dt(x.t).getUTCDay()],mg+3,yy+15);
-  let ty=yy+8;doc.setFontSize(12);
-  st.forEach(n=>{const k=x.k[n];doc.setFillColor(...CC[k]);doc.rect(mg+57,ty-3.4,1.6,4.6,'F');doc.setFont('helvetica',k==='p'?'bold':'normal');doc.text(KL[k]+': '+pad(n),mg+61,ty);ty+=7});
-  yy+=h+4});
- if(ds.length){doc.setFont('helvetica','bold');doc.setFontSize(11);if(yy+10>H-14){doc.addPage();yy=mg}
-  doc.text('Total: '+ds.length+' cadastros · '+ds.reduce((a,x)=>a+x.e.length,0)+' etapas',mg,yy+6)}
+  doc.setFont('helvetica','bold');doc.setFontSize(15*s);doc.setTextColor(0);doc.text(fd(x.t),mg+3,yy+9*s);
+  doc.setFontSize(10*s);doc.text(WD[dt(x.t).getUTCDay()],mg+3,yy+15*s);
+  let ty=yy+8*s;doc.setFontSize(12*s);
+  st.forEach(n=>{const k=x.k[n];mark(doc,k,mg+58.6,ty-1.4*s,1.6*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.text(KL[k]+': '+pad(n),mg+63,ty);ty+=7*s});
+  yy+=h+gap*s});
+ if(ds.length){doc.setFont('helvetica','bold');doc.setFontSize(11*s);if(yy+10*s>H-14){doc.addPage();yy=mg}
+  doc.text('Total: '+ds.length+' cadastros · '+ds.reduce((a,x)=>a+x.e.length,0)+' etapas',mg,yy+6*s)}
  stamp(doc);return doc}
 // Supabase
 const SB_URL='https://veayywrdicygoewrollq.supabase.co',SB_KEY='sb_publishable_qKZ5uBdt031oq8bsEdKXYQ_zZKt10Es';
