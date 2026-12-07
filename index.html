@@ -77,9 +77,14 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 .lg{font-size:12px;color:var(--mu);margin:8px 0}
 .drop{border:1px dashed var(--bd);border-radius:8px;padding:12px;margin-bottom:10px}
 #pd{margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dr{display:grid;grid-template-columns:minmax(130px,1.2fr) 120px 2fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}.dr:first-child{border-top:0}
+.dr .dd{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dr .dd label{font-size:12px;color:var(--mu)}.dr .dd input{margin-left:4px}
+@media (max-width:560px){.dr{grid-template-columns:1fr}}
+details.cy{font-size:13px;margin-top:6px}details.cy summary{cursor:pointer;color:var(--mu)}
+pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px;font-size:12px;white-space:pre}
 </style></head><body>
 <main>
-<h1>Painel da Monitoria de Leitura <small style="font-size:11px;color:var(--mu)">v4</small></h1>
+<h1>Painel da Monitoria de Leitura <small style="font-size:11px;color:var(--mu)">v5</small></h1>
 <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><button class="sec" id="lgn">Entrar (administrador)</button><span id="aus" class="lg"></span></div>
 <div class="tabs" id="tabs">
 <button data-t="cal" class="on">Calendário de leitura e atribuição</button>
@@ -115,9 +120,17 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 <div id="ctl" style="display:flex;flex-wrap:wrap;gap:8px"><button id="go">REALIZAR SORTEIO</button><button id="conf" class="sec">CONFIRMAR E TRAVAR CALENDÁRIO</button><button id="unl" class="sec" hidden>DESBLOQUEAR SORTEIO DO MÊS</button></div>
 <div class="lg" id="lm" role="status"></div>
 <div class="badges" id="val"></div></div>
+<div id="dsec"><h2>Disponibilidade dos monitores</h2><div class="card"><div id="dsp"></div>
+<div style="margin-top:10px"><button id="dsave">SALVAR DISPONIBILIDADE</button></div>
+<div class="lg" id="dmsg" role="status">Ativo participa de todo o calendário. Férias: informe início e fim; o monitor fica sem cadastros nesse período e volta a participar normalmente a partir do dia seguinte ao fim (mesmo dentro do mês).</div></div></div>
 <h2>Tabela geral</h2>
 <div class="card tw"><table><thead><tr><th>Data</th><th>Etapas</th><th>Categoria</th><th>Monitor</th></tr></thead><tbody id="tb"></tbody></table></div>
 <h2>Quadros individuais</h2><div class="grid" id="cards"></div>
+<div id="csec"><h2>Rodízio de etapas (ciclo)</h2>
+<div class="lg">Cada monitor só repete uma etapa depois de cadastrar todas as outras do mesmo grupo: prioritárias (25 a 30) e demais (01 a 18 e 31 a 49). Conta os meses confirmados antes de <b id="cym"></b>.</div>
+<div class="grid" id="cyc"></div>
+<h2>Histórico de cadastros por monitor</h2>
+<div class="card tw"><table><thead id="hcadh"></thead><tbody id="hcad"></tbody></table></div></div>
 <div id="hsec"><h2>Histórico e auditoria</h2><div class="card tw"><table><thead><tr><th>Competência</th><th>Status</th><th>Data</th><th>Sorteio</th><th>Justificativa</th></tr></thead><tbody id="hist"></tbody></table></div></div>
 <p class="lg">Carga = etapas + 2 por cadastro rural prioritário.</p>
 </section>
@@ -159,36 +172,124 @@ function build(){G={};const add=(t,c,k)=>{(G[t]=G[t]||{t,e:[],k:{},p:null}).e.pu
  DATES=Object.values(G).sort((a,b)=>a.t-b.t);DATES.forEach(x=>x.e.sort((a,b)=>a-b))}
 const load=ds=>ds.reduce((s,x)=>s+x.e.length+(x.p?2:0),0);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+// ---- Rodízio (ciclo), férias e sorteio ----
+// Grupos do ciclo: prioritárias 25-30 e demais 01-18 + 31-49. O monitor só repete uma etapa
+// depois de ter cadastrado todas as outras do mesmo grupo; ao completar, o ciclo recomeça.
+const PPOOL=[25,26,27,28,29,30],NPOOL=Array.from({length:18},(_,i)=>i+1).concat(Array.from({length:19},(_,i)=>i+31));
+const PS={p:new Set(PPOOL),n:new Set(NPOOL)},poolOf=c=>c>=25&&c<=30?'p':'n';
+function cycleFrom(rows){
+ const d=[0,1,2,3,4].map(()=>({p:new Set(),n:new Set()}));
+ rows.forEach(r=>r.e.forEach(c=>{const k=poolOf(c);if(!PS[k].has(c))return;const t=d[r.m][k];t.add(c);if(t.size>=PS[k].size)t.clear()}));
+ return d}
+function cycleViol(a,base){
+ const v=[];
+ a.forEach((gs,m)=>{const d={p:new Set(base[m].p),n:new Set(base[m].n)};
+  gs.slice().sort((x,y)=>x.t-y.t).forEach(x=>x.e.forEach(c=>{const k=poolOf(c);if(!PS[k].has(c))return;const t=d[k];if(t.has(c))v.push({m,c,t:x.t});t.add(c);if(t.size>=PS[k].size)t.clear()}))});
+ return v}
+const cycleBase=()=>cycleFrom(HC.filter(r=>r.ym<YM()));
 function draw(){
  if(lockOf(YM()))return;
  state=null;const codes=Object.keys(DB.P).map(Number).sort((a,b)=>a-b);
- if(codes.length!==6)return;
- const order=shuf([0,1,2,3,4,Math.floor(Math.random()*5)]),own=[[],[],[],[],[]];
- codes.forEach((c,i)=>own[order[i]].push(G[DB.P[c]]));
- const rest=DATES.filter(x=>!x.p),cap=Math.ceil(DATES.length/5);let best=null,bs=1e9;
- for(let k=0;k<400;k++){
-  const a=own.map(x=>x.slice());let nodes=0;
-  const rec=i=>{if(i===rest.length)return true;if(++nodes>4000)return false;const x=rest[i];
-   const c=[0,1,2,3,4].filter(m=>a[m].length<cap&&a[m].every(y=>Math.abs(y.t-x.t)>=3));
-   c.sort((m,n)=>(a[m].length*100+load(a[m])+Math.random()*6)-(a[n].length*100+load(a[n])+Math.random()*6));
-   for(const m of c){a[m].push(x);if(rec(i+1))return true;a[m].pop()}return false};
-  if(!rec(0))continue;
-  const cs=a.map(x=>x.length),ls=a.map(load),s=(Math.max(...cs)-Math.min(...cs))*1000+(Math.max(...ls)-Math.min(...ls))+Math.random();
-  if(s<bs){bs=s;best=a}}
+ if(codes.length!==6||!DATES.length)return;
+ const base=cycleBase(),D=DATES.length,M=[0,1,2,3,4];
+ const w=M.map(m=>DATES.filter(x=>!onVac(m,x.t)).length),W=w.reduce((s,v)=>s+v,0);
+ if(!W)return;
+ const tg=w.map(v=>D*v/W),tl=load(DATES);
+ const el=(m,x)=>x.e.every(c=>{const k=poolOf(c);return !PS[k].has(c)||!base[m][k].has(c)});
+ // Monitor perto de fechar o ciclo (poucas etapas faltando): pode precisar recomeçar o ciclo dentro do mês.
+ const wrap=M.map(m=>base[m].n.size>=NPOOL.length-10||base[m].p.size>=PPOOL.length-3);
+ const okE=(lvl,m,x)=>lvl===0?el(m,x):lvl===1?(el(m,x)||wrap[m]):true;
+ const pg=codes.map(c=>G[DB.P[c]]);
+ const pa=M.filter(m=>pg.some(x=>!onVac(m,x.t)));
+ const sp=(a,x)=>a.every(y=>Math.abs(y.t-x.t)>=3);
+ // Prioritárias (25 a 30): poucas combinações, então testa todas e fica com a de menor custo.
+ function prioPick(lvl,cap){
+  const n=pg.length,cur=Array(n).fill(-1),per=M.map(()=>[]);let best=null,bc=1e18;
+  const leaf=()=>{if(!pa.every(m=>per[m].length>=1))return;
+   const a=per.map(x=>x.slice()),v=cycleViol(a,base).length;
+   const sz=M.map(m=>a[m].length),cost=v*1e5+(lvl>1?0:0)+Math.random();
+   if(cost<bc){bc=cost;best=cur.slice()}};
+  const rec=i=>{if(i===n){leaf();return}const x=pg[i];
+   for(const m of M){if(onVac(m,x.t)||per[m].length>=2||per[m].length>=cap[m]||!sp(per[m],x))continue;
+    if(lvl===0&&!el(m,x))continue;if(lvl===1&&!el(m,x)&&!wrap[m])continue;
+    per[m].push(x);cur[i]=m;rec(i+1);per[m].pop()}};
+  rec(0);return best}
+ function attempt(lvl,slack){
+  const cap=tg.map(v=>v>0?Math.ceil(v-1e-9)+slack:0),a=M.map(()=>[]);let nodes=0;
+  const ok=(m,x)=>!onVac(m,x.t)&&a[m].length<cap[m]&&sp(a[m],x)&&okE(lvl,m,x);
+  const pc=prioPick(lvl,cap);if(!pc)return null;
+  pc.forEach((m,i)=>a[m].push(pg[i]));
+  nodes=0;
+  const rest=DATES.filter(x=>!x.p).map(x=>[x,M.filter(m=>!onVac(m,x.t)&&okE(lvl,m,x)).length+Math.random()*.5]).sort((p,q)=>p[1]-q[1]).map(p=>p[0]);
+  const rr=i=>{if(i===rest.length)return true;if(++nodes>3000)return false;const x=rest[i];
+   const c=M.filter(m=>ok(m,x)).map(m=>[m,(a[m].length/Math.max(tg[m],.5))*100+load(a[m])/Math.max(tg[m],.5)+(el(m,x)?0:150)+Math.random()*6]).sort((p,q)=>p[1]-q[1]);
+   for(const[m]of c){a[m].push(x);if(rr(i+1))return true;a[m].pop()}return false};
+  return rr(0)?a:null}
+ const act=M.filter(m=>tg[m]>0);
+ const dev=a=>Math.max(...act.map(m=>Math.abs(a[m].length-tg[m])))*1000+Math.max(...act.map(m=>Math.abs(load(a[m])-tl*tg[m]/D)));
+ // Olhar adiante: o que sobra para cada monitor no ciclo não deve ficar em datas coladas (senão o fim do ciclo trava).
+ const gi=new Map(DATES.map((x,i)=>[x,i]));
+ function look(a){let pen=0;
+  a.forEach((gs,m)=>{const d={p:new Set(base[m].p),n:new Set(base[m].n)};
+   gs.slice().sort((x,y)=>x.t-y.t).forEach(x=>x.e.forEach(c=>{const k=poolOf(c);if(!PS[k].has(c))return;d[k].add(c);if(d[k].size>=PS[k].size)d[k].clear()}));
+   const rem=DATES.filter(g=>g.e.every(c=>{const k=poolOf(c);return !PS[k].has(c)||!d[k].has(c)})).map(g=>gi.get(g));
+   for(let i=1;i<rem.length;i++){const df=rem[i]-rem[i-1];pen+=df<=1?3:df===2?1:0}});
+  return pen}
+ const score=a=>cycleViol(a,base).length*1e5+dev(a)+look(a)*30+Math.random();
+ // Busca local: move/troca grupos entre monitores para reduzir repetições de etapa e, depois, o desequilíbrio.
+ const cost=a=>cycleViol(a,base).length*30+dev(a)/100;
+ function improve(a){let cur=cost(a),bestA=a.map(x=>x.slice()),bc=cur;const N=9000;
+  for(let it=0;it<N&&bc>0;it++){const T=Math.max(.15,4*(1-it/N));
+   const i=Math.floor(Math.random()*5),j=Math.floor(Math.random()*5);if(i===j||!a[i].length)continue;
+   const x=a[i][Math.floor(Math.random()*a[i].length)];
+   if(onVac(j,x.t))continue;
+   const ai=a[i].filter(z=>z!==x),o=[a[i],a[j]];
+   if(Math.random()<.4){ // mover x de i para j
+    if(x.p&&(a[j].filter(z=>z.p).length>=2||(pa.includes(i)&&a[i].filter(z=>z.p).length<=1)))continue;
+    if(!sp(a[j],x)||a[i].length<=1)continue;
+    a[i]=ai;a[j]=a[j].concat(x)
+   }else{ // trocar x (de i) por y (de j)
+    if(!a[j].length)continue;
+    const y=a[j][Math.floor(Math.random()*a[j].length)];
+    if(!!x.p!==!!y.p||onVac(i,y.t))continue;
+    const aj=a[j].filter(z=>z!==y);
+    if(!sp(ai,y)||!sp(aj,x))continue;
+    a[i]=ai.concat(y);a[j]=aj.concat(x)}
+   const nc=cost(a);
+   if(nc<=cur||Math.random()<Math.exp((cur-nc)/T)){cur=nc;if(nc<bc){bc=nc;bestA=a.map(z=>z.slice())}}else{a[i]=o[0];a[j]=o[1]}}
+  return bestA}
+ const passes=[[0,0,400,700],[0,1,300,500],[1,1,25,1000],[2,1,25,800],[2,2,20,600]];
+ let best=null,bs=1e18;
+ for(const[st,sl,n,ms]of passes){const tp=Date.now();
+  for(let k=0;k<n&&Date.now()-tp<ms;k++){let a=attempt(st,sl);if(!a)continue;if(st>0)a=improve(a);const sc=score(a);if(sc<bs){bs=sc;best=a}}
+  if(best&&bs<1e5)break}
  state=best}
 function validate(){
  if(!state)return[['er','Sem solução viável com as restrições']];
- const o=[];let mg=99;
+ const o=[],M=[0,1,2,3,4];let mg=99;
  state.forEach(a=>{const d=a.map(x=>x.t).sort((x,y)=>x-y);for(let i=1;i<d.length;i++)mg=Math.min(mg,d[i]-d[i-1])});
  o.push(mg>=3?['ok','Intervalo válido (mínimo '+mg+' dias)']:['er','Conflito de intervalo ('+mg+' dias)']);
  const seen={};state.forEach(a=>a.forEach(x=>x.e.forEach(c=>seen[c]=(seen[c]||0)+1)));
  const tot=Object.keys(DB.U).length+Object.keys(DB.R).length+6,bad=Object.values(seen).filter(v=>v!==1).length;
  o.push(!bad&&Object.keys(seen).length===tot?['ok','Agrupamentos íntegros (nenhuma etapa dividida)']:['er','Agrupamento dividido incorretamente']);
- const cs=state.map(x=>x.length),ls=state.map(load),sc=Math.max(...cs)-Math.min(...cs),sl=Math.max(...ls)-Math.min(...ls);
+ const full=M.filter(m=>DATES.every(x=>!onVac(m,x.t))),anyVac=M.some(m=>MS[m]&&MS[m].st==='FERIAS'&&MS[m].ini&&MS[m].fim);
+ const bv=[];state.forEach((a,m)=>a.forEach(x=>{if(onVac(m,x.t))bv.push(names[m]+' em '+fd(x.t))}));
+ if(bv.length)o.push(['er','Monitor em férias com cadastro: '+bv.join('; ')]);
+ else if(anyVac&&full.length<5)o.push(['ok','Férias respeitadas (sem cadastros durante o período de férias)']);
+ const cs=state.map(x=>x.length),ls=state.map(load),fc=full.map(m=>cs[m]),fl=full.map(m=>ls[m]);
+ const sc=fc.length>1?Math.max(...fc)-Math.min(...fc):0,sl=fl.length>1?Math.max(...fl)-Math.min(...fl):0;
  o.push(sc<=1?['ok','Cadastros equilibrados ('+cs.join('/')+')']:['wr','Desequilíbrio de cadastros ('+cs.join('/')+')']);
  o.push(sl<=6?['ok','Carga equilibrada (diferença '+sl+')']:['wr','Desequilíbrio de carga (diferença '+sl+')']);
- const pr=state.map(a=>a.filter(x=>x.p).length);
- o.push(Math.max(...pr)<=2&&Math.min(...pr)>=1?['ok','Rurais prioritários: '+pr.join('/')]:['er','Distribuição rural inválida']);
+ const pr=state.map(a=>a.filter(x=>x.p).length),pgs=Object.values(DB.P).map(t=>G[t]).filter(Boolean);
+ const pa=M.filter(m=>pgs.some(x=>!onVac(m,x.t)));
+ const pmax=Math.max(...pr),pminAll=Math.min(...pr),pminPart=pa.length?Math.min(...pa.map(m=>pr[m])):1;
+ if(pmax>2||(full.length===5&&pminAll<1))o.push(['er','Distribuição rural inválida']);
+ else if(pminPart<1)o.push(['wr','Rurais prioritários: '+pr.join('/')+' (monitor sem prioritária)']);
+ else o.push(['ok','Rurais prioritários: '+pr.join('/')]);
+ if(HCready){const v=cycleViol(state,cycleBase());
+  if(v.length){const l=v.slice(0,6).map(x=>names[x.m].split(' ')[0]+' '+pad(x.c)).join(', ')+(v.length>6?'…':'');
+   o.push(['ok','Rodízio: ciclo esgotado, '+v.length+' repetição(ões) sorteada(s) respeitando os 3 dias ('+l+')'])}
+  else o.push(['ok','Rodízio de etapas respeitado (nenhuma repetição antes de completar o ciclo)'])}
  return o}
 const fe=e=>e.map(pad).join(', ');
 const cat=x=>x.p?'Rural prioritária + urbana + rural':(Object.values(x.k).includes('u')&&Object.values(x.k).includes('r')?'Urbana + rural':Object.values(x.k).includes('u')?'Urbana (sem rural)':'Rural (sem urbana)');
@@ -196,7 +297,7 @@ function renderSrt(){
  $('val').innerHTML=validate().map(v=>'<span class="b '+v[0]+'">'+esc(v[1])+'</span>').join('');
  $('tb').innerHTML=DATES.map(x=>'<tr class="'+(x.p?'p':'')+'"><td>'+fd(x.t)+' ('+WD[dt(x.t).getUTCDay()].slice(0,3).toLowerCase()+')</td><td>'+fe(x.e)+'</td><td>'+cat(x)+'</td><td>'+mc(x)+'</td></tr>').join('');
  $('cards').innerHTML=state?state.map((a,m)=>{const s=a.slice().sort((x,y)=>x.t-y.t);
-  return '<div class="card"><h3>'+esc(names[m])+'</h3><div class="st"><span><b>'+s.length+'</b>cadastros</span><span><b>'+s.reduce((n,x)=>n+x.e.length,0)+'</b>etapas</span><span><b>'+s.filter(x=>x.p).length+'</b>rurais prior.</span><span><b>'+load(s)+'</b>carga</span></div>'+
+  return '<div class="card"><h3>'+esc(names[m])+vacTag(m)+'</h3><div class="st"><span><b>'+s.length+'</b>cadastros</span><span><b>'+s.reduce((n,x)=>n+x.e.length,0)+'</b>etapas</span><span><b>'+s.filter(x=>x.p).length+'</b>rurais prior.</span><span><b>'+load(s)+'</b>carga</span></div>'+
   s.map(x=>'<div class="dt"><span>'+fd(x.t)+(x.p?'<span class="tag">rural '+x.p+'</span>':'')+'</span><span>'+fe(x.e)+'</span></div>').join('')+'</div>'}).join(''):''}
 function calHTML(y,m,f,pr){
  const first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay();
@@ -218,7 +319,7 @@ function render(){
  const opt=(all)=>(all?'<option value="-1">TODOS OS MONITORES</option>':'')+names.map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
  const fm=$('fmon').value,pm=$('pmon').value;$('fmon').innerHTML=opt(1);$('pmon').innerHTML=opt(0);
  if(fm)$('fmon').value=fm;if(pm)$('pmon').value=pm;
- renderCal();renderSrt();renderLock();renderPdfs();bindSel()}
+ renderCal();renderSrt();renderLock();renderPdfs();bindSel();renderDsp();renderCycle()}
 function andJoin(a){return a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]}
 const CC={u:[75,75,75],r:[75,75,75],p:[0,0,0]};
 const asc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
@@ -309,12 +410,15 @@ function pdfOne(i){
 const SB_URL='https://veayywrdicygoewrollq.supabase.co',SB_KEY='sb_publishable_qKZ5uBdt031oq8bsEdKXYQ_zZKt10Es';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 let CP={},LKI={},PD=[],HIST=[],isAdm=false,drawId=null;
+let MS=[0,1,2,3,4].map(()=>({st:'ATIVO',ini:'',fim:''})),MS_ERR='',HC=[],HCready=false;
 const YM=()=>DB.y+'-'+pad(DB.m+1),ymL=ym=>{const p=ym.split('-');return MES[+p[1]-1]+'/'+p[0]};
 const when=a=>new Date(a).toLocaleString('pt-BR'),dstr=t=>dt(t).toISOString().slice(0,10);
 const pt=d=>{const[a,b,c]=d.split('-').map(Number);return Date.UTC(a,b-1,c)/864e5};
 const lockOf=ym=>CP[ym]&&CP[ym].status==='BLOQUEADO'?Object.assign({ym},LKI[ym]||{}):null;
-const mc=x=>who[x.t]==null?'—':(isAdm&&state&&!lockOf(YM()))?'<select data-t="'+x.t+'">'+names.map((n,i)=>'<option value="'+i+'"'+(i===who[x.t]?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>':'<b>'+esc(names[who[x.t]])+'</b>';
-function bindSel(){document.querySelectorAll('#tb select').forEach(s=>s.onchange=()=>{const t=+s.dataset.t,i=who[t],j=+s.value,x=G[t];if(i==null||i===j)return;state[i]=state[i].filter(y=>y!==x);state[j].push(x);render()})}
+const onVac=(m,t)=>{const v=MS[m];return !!(v&&v.st==='FERIAS'&&v.ini&&v.fim&&t>=pt(v.ini)&&t<=pt(v.fim))};
+const vacTag=m=>{const v=MS[m];if(!v||v.st!=='FERIAS'||!v.ini||!v.fim||!DATES.length)return'';if(pt(v.fim)<DATES[0].t||pt(v.ini)>DATES[DATES.length-1].t)return'';return '<span class="tag" style="background:var(--wr);color:var(--act)">férias '+fd(pt(v.ini)).slice(0,5)+' a '+fd(pt(v.fim)).slice(0,5)+'</span>'};
+const mc=x=>who[x.t]==null?'—':(isAdm&&state&&!lockOf(YM()))?'<select data-t="'+x.t+'">'+names.map((n,i)=>'<option value="'+i+'"'+(i===who[x.t]?' selected':'')+(onVac(i,x.t)&&i!==who[x.t]?' disabled':'')+'>'+esc(n)+(onVac(i,x.t)?' (férias)':'')+'</option>').join('')+'</select>':'<b>'+esc(names[who[x.t]])+'</b>';
+function bindSel(){document.querySelectorAll('#tb select').forEach(s=>s.onchange=()=>{const t=+s.dataset.t,i=who[t],j=+s.value,x=G[t];if(i==null||i===j)return;if(onVac(j,t)){$('lm').textContent=names[j]+' está de férias em '+fd(t)+'.';render();return}state[i]=state[i].filter(y=>y!==x);state[j].push(x);render()})}
 async function loadMonth(ym){
  const[y,mm]=ym.split('-').map(Number);$('fm').value=ym;
  const[cp,et,pd]=await Promise.all([sb.from('competencias').select('*').eq('ym',ym).maybeSingle(),sb.from('calendario_etapas').select('tipo,etapa,data').eq('ym',ym),sb.from('pdfs').select('tipo,nome_original').eq('ym',ym)]);
@@ -326,7 +430,69 @@ async function loadMonth(ym){
   if(s.data){const at=await sb.from('atribuicoes').select('data,monitor_id').eq('sorteio_id',s.data.id);
    LKI[ym]={drawId:'SORT-'+s.data.id.slice(0,8).toUpperCase(),at:s.data.confirmado_em};state=[[],[],[],[],[]];
    (at.data||[]).forEach(r=>{const g=G[pt(r.data)];if(g)state[r.monitor_id-1].push(g)})}}
- render()}
+ await loadHistCad(ym);render()}
+const SQL_MS=['create table if not exists public.monitores_status (',
+'  monitor_id int primary key check (monitor_id between 1 and 5),',
+"  status text not null default 'ATIVO' check (status in ('ATIVO','FERIAS')),",
+'  ferias_inicio date,','  ferias_fim date,',
+'  atualizado_em timestamptz not null default now(),',
+"  constraint ferias_ok check (status = 'ATIVO' or (ferias_inicio is not null and ferias_fim is not null and ferias_fim >= ferias_inicio))",');',
+'insert into public.monitores_status (monitor_id) select g from generate_series(1,5) g on conflict do nothing;',
+'alter table public.monitores_status enable row level security;',
+'create policy ms_leitura on public.monitores_status for select to anon, authenticated using (true);',
+'create policy ms_admin on public.monitores_status for all to authenticated using (public.is_admin()) with check (public.is_admin());',
+'grant select on public.monitores_status to anon, authenticated;',
+'grant insert, update on public.monitores_status to authenticated;'].join('\n');
+async function loadMs(){
+ const r=await sb.from('monitores_status').select('monitor_id,status,ferias_inicio,ferias_fim').order('monitor_id');
+ if(r.error){MS_ERR='A tabela de disponibilidade (monitores_status) ainda não existe ou não pode ser lida: '+r.error.message;return}
+ MS_ERR='';MS=[0,1,2,3,4].map(()=>({st:'ATIVO',ini:'',fim:''}));
+ (r.data||[]).forEach(x=>{const i=x.monitor_id-1;if(i>=0&&i<5)MS[i]={st:x.status==='FERIAS'?'FERIAS':'ATIVO',ini:x.ferias_inicio||'',fim:x.ferias_fim||''}})}
+// Histórico de cadastro: vem das atribuições dos sorteios CONFIRMADOS de meses anteriores (salvas ao confirmar).
+async function loadHistCad(ym){
+ HC=[];HCready=false;if(!isAdm)return;
+ const s=await sb.from('sorteios').select('id,ym,confirmado_em').eq('status','CONFIRMADO').lt('ym',ym).order('ym');
+ if(s.error)return;
+ const last={};(s.data||[]).forEach(r=>{if(!last[r.ym]||(r.confirmado_em||'')>(last[r.ym].confirmado_em||''))last[r.ym]=r});
+ const ids=Object.values(last).map(r=>r.id),ymOf={};Object.values(last).forEach(r=>ymOf[r.id]=r.ym);
+ if(ids.length){const at=await sb.from('atribuicoes').select('sorteio_id,data,monitor_id,etapas').in('sorteio_id',ids).limit(5000);
+  if(at.error)return;
+  HC=(at.data||[]).map(r=>({ym:ymOf[r.sorteio_id],t:pt(r.data),m:r.monitor_id-1,e:(r.etapas||[]).map(Number)})).filter(r=>r.m>=0&&r.m<5).sort((a,b)=>a.t-b.t)}
+ HCready=true}
+function renderDsp(){
+ const box=$('dsp');if(!box)return;
+ if(MS_ERR){$('dsave').disabled=true;box.innerHTML='<div class="bn lk">'+esc(MS_ERR)+'</div><details class="cy" open><summary>SQL para criar a tabela (execute no SQL Editor do Supabase e recarregue a página)</summary><pre class="sql">'+esc(SQL_MS)+'</pre></details>';return}
+ $('dsave').disabled=false;
+ box.innerHTML=names.map((n,m)=>{const v=MS[m],f=v.st==='FERIAS';
+  const volta=f&&v.fim?'<span class="lg" style="margin:0">volta em '+fd(pt(v.fim)+1).slice(0,5)+'</span>':'';
+  return '<div class="dr"><b>'+esc(n)+'</b><select class="dst" data-m="'+m+'" aria-label="Situação de '+esc(n)+'"><option value="ATIVO"'+(f?'':' selected')+'>Ativo</option><option value="FERIAS"'+(f?' selected':'')+'>Férias</option></select><div class="dd">'+
+  (f?'<label>Início<input type="date" data-m="'+m+'" data-k="ini" value="'+esc(v.ini||'')+'"></label><label>Fim<input type="date" data-m="'+m+'" data-k="fim" value="'+esc(v.fim||'')+'"></label>'+volta:'<span class="lg" style="margin:0">Participa de todo o calendário</span>')+'</div></div>'}).join('');
+ box.querySelectorAll('.dst').forEach(e=>e.onchange=()=>{const v=MS[+e.dataset.m];v.st=e.value;if(v.st==='ATIVO'){v.ini='';v.fim=''}renderDsp()});
+ box.querySelectorAll('input[type=date]').forEach(e=>e.onchange=()=>{MS[+e.dataset.m][e.dataset.k]=e.value;renderDsp()})}
+function renderCycle(){
+ if(!$('cyc'))return;$('cym').textContent=ymL(YM());
+ if(!isAdm||!HCready){$('cyc').innerHTML='';$('hcadh').innerHTML='';$('hcad').innerHTML='';return}
+ const b=cycleBase();
+ $('cyc').innerHTML=names.map((n,m)=>{
+  const dp=[...b[m].p].sort((x,y)=>x-y),dn=[...b[m].n].sort((x,y)=>x-y),rp=PPOOL.filter(c=>!b[m].p.has(c)),rn=NPOOL.filter(c=>!b[m].n.has(c));
+  return '<div class="card"><h3>'+esc(n)+'</h3><div class="st"><span><b>'+dp.length+'/'+PPOOL.length+'</b>prioritárias feitas</span><span><b>'+dn.length+'/'+NPOOL.length+'</b>demais feitas</span></div>'+
+  '<div style="font-size:13px"><b>Prioritárias que faltam:</b> '+(fe(rp)||'—')+'</div>'+
+  '<details class="cy"><summary>Demais etapas que faltam ('+rn.length+')</summary>'+(fe(rn)||'—')+'</details>'+
+  '<details class="cy"><summary>Já cadastradas neste ciclo</summary>Prioritárias: '+(fe(dp)||'—')+'<br>Demais: '+(fe(dn)||'—')+'</details></div>'}).join('');
+ $('hcadh').innerHTML='<tr><th>Competência</th>'+names.map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr>';
+ const yms=[...new Set(HC.map(r=>r.ym))].sort().reverse();
+ $('hcad').innerHTML=yms.map(y=>'<tr><td>'+ymL(y)+'</td>'+names.map((_,m)=>{const e=[].concat(...HC.filter(r=>r.ym===y&&r.m===m).map(r=>r.e)).sort((p,q)=>p-q);
+  return '<td>'+(e.length?e.map(c=>PS.p.has(c)?'<b>'+pad(c)+'</b>':pad(c)).join(', '):'—')+'</td>'}).join('')+'</tr>').join('')||'<tr><td colspan="6">Nenhum cadastro confirmado em meses anteriores.</td></tr>'}
+$('dsave').onclick=async()=>{const m=$('dmsg');if(!isAdm||MS_ERR)return;
+ for(let i=0;i<5;i++){const v=MS[i];if(v.st==='FERIAS'){
+  if(!v.ini||!v.fim){m.textContent='Informe o início e o fim das férias de '+names[i]+'.';return}
+  if(v.fim<v.ini){m.textContent='O fim das férias de '+names[i]+' é anterior ao início.';return}}}
+ m.textContent='Salvando…';
+ const rows=MS.map((v,i)=>({monitor_id:i+1,status:v.st,ferias_inicio:v.st==='FERIAS'?v.ini:null,ferias_fim:v.st==='FERIAS'?v.fim:null,atualizado_em:new Date().toISOString()}));
+ const r=await sb.from('monitores_status').upsert(rows,{onConflict:'monitor_id'});
+ if(r.error){m.textContent='Erro ao salvar: '+r.error.message;return}
+ m.textContent=state&&!lockOf(YM())?'Disponibilidade salva. O sorteio em tela foi feito antes desta alteração: refaça o sorteio.':'Disponibilidade salva. Vale para os próximos sorteios.';
+ render()};
 async function loadHist(){const h=await sb.from('auditoria').select('*').order('criado_em',{ascending:false}).limit(100);HIST=h.data||[];render()}
 async function checkAdmin(){
   const { data: { session }, error: sessionError } = await sb.auth.getSession();
@@ -383,7 +549,7 @@ function renderPdfs(){$('opd').innerHTML=PD.length?PD.map(p=>'<button class="sec
   if(!j.url)throw 0;const a=document.createElement('a');a.href=j.url;a.click()}catch(e){alert('Não foi possível gerar o link do PDF.')}})}
 function renderLock(){
  const c=lockOf(YM()),lk=!!c,bad=state&&validate().some(v=>v[0]==='er');
- $('ctl').hidden=!isAdm;$('hsec').hidden=!isAdm;
+ $('ctl').hidden=!isAdm;$('hsec').hidden=!isAdm;$('dsec').hidden=!isAdm;$('csec').hidden=!isAdm;
  $('go').disabled=lk||!DATES.length;$('conf').disabled=lk||!state||bad;$('conf').hidden=lk;$('unl').hidden=!lk;
  [...$('names').children].forEach(e=>e.disabled=true);
  const bn=!DATES.length?'<div class="bn op">Sem calendário importado para '+ymL(YM())+'.</div>':lk?'<div class="bn lk">CALENDÁRIO BLOQUEADO — DISTRIBUIÇÃO MENSAL JÁ CONFIRMADA.</div>':'<div class="bn op">ABERTO — '+ymL(YM())+'</div>';
@@ -437,7 +603,7 @@ async function boot(){
  DB={y:2026,m:10,U:{},R:{},P:{}};build();render();
  const n=await sb.from('monitores').select('id,nome').order('id');
  if(n.data&&n.data.length===5){names=n.data.map(x=>x.nome);[...$('names').children].forEach((e,i)=>e.value=names[i])}
- await checkAdmin();
+ await loadMs();await checkAdmin();
  const cs=await sb.from('competencias').select('ym').order('ym',{ascending:false}).limit(1);
  await loadMonth(cs.data&&cs.data[0]?cs.data[0].ym:'2026-11');
  if(isAdm)loadHist()}
@@ -516,7 +682,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  ['cal','srt','upl'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t)});
 const nm=$('names');names.forEach((n,i)=>{const e=document.createElement('input');e.value=n;e.setAttribute('aria-label','Monitor '+(i+1));
  e.oninput=()=>{if(lockOf(YM()))return;names[i]=e.value.trim()||('MONITOR '+(i+1));render()};nm.appendChild(e)});
-$('go').onclick=()=>{if(!isAdm||lockOf(YM()))return;draw();drawId='SORT-'+YM().replace('-','')+'-'+Date.now().toString(36).toUpperCase();$('lm').textContent='';render()};
+$('go').onclick=()=>{if(!isAdm||lockOf(YM()))return;const lm=$('lm');
+ if(MS_ERR){lm.textContent='Crie a tabela de disponibilidade (SQL na seção Disponibilidade dos monitores) antes de sortear.';return}
+ if(!HCready){lm.textContent='O histórico de cadastros não carregou. Recarregue a página antes de sortear.';return}
+ lm.textContent='Sorteando…';
+ setTimeout(()=>{draw();drawId='SORT-'+YM().replace('-','')+'-'+Date.now().toString(36).toUpperCase();
+  lm.textContent=state?'':'Não foi possível montar uma distribuição com essas regras. Revise as férias e tente de novo.';render()},20)};
 ['fmon','fcat'].forEach(i=>$(i).onchange=renderCal);$('fm').onchange=()=>$('fm').value&&loadMonth($('fm').value);$('fq').oninput=renderCal;
 $('prt').onclick=()=>$('pd').hidden=!$('pd').hidden;
 $('pall').onclick=()=>{const[y,m]=view(),d=pdfCal();if(d)saveDoc(d,'Calendario_Leitura_'+asc(mesCap(m))+'_'+y+'.pdf')};
