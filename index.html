@@ -53,6 +53,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 .mk.c{display:inline-block;margin:0 4px 0 -1px;vertical-align:-2px}
 .cl .m{margin-top:6px;font-weight:700;font-size:13px;background:var(--pr);border-radius:4px;padding:3px 5px}
 .fu .f{font-size:11px;font-weight:700;color:var(--fu);margin-top:6px}
+.fer .f{color:var(--wr)}.fer .fn{font-size:11px;color:var(--mu);margin-top:2px;line-height:1.25}
 .bn{padding:10px 12px;border-radius:8px;font-weight:700;margin-bottom:8px}.bn.lk{background:var(--erb);color:var(--er)}.bn.op{background:var(--okb);color:var(--ok)}
 #dl,#lg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}#dl[hidden],#lg[hidden]{display:none}#dl .card,#lg .card{max-width:440px;width:100%}#dl textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit}button:disabled{opacity:.45;cursor:not-allowed}
 /* ===== Visual (painel escuro com barra lateral) ===== */
@@ -144,6 +145,7 @@ th{font-size:11px;letter-spacing:.5px}
  .cl .e.u::before,.cl .e.p::before,.mk.u,.mk.p{background:#000!important}
  .cl .e.r::before,.mk.r{background:transparent!important}
  .cl .e.c::before,.mk.c{background:#000!important;border:0!important}
+ .fer .f,.fer .fn{color:#000!important}
  .app{display:block!important}.sb,.hero{display:none!important}.mw{display:block!important}main{padding:0!important;max-width:none!important}
  .cw{background:none!important;border:0!important;padding:0!important;border-radius:0!important}
  #lgd{background:none!important;border:0!important;padding:0!important;color:#000!important}
@@ -382,6 +384,17 @@ function renderSrt(){
   return '<div class="card"><h3>'+esc(names[m])+vacTag(m)+'</h3><div class="st"><span><b>'+s.length+'</b>cadastros</span><span><b>'+s.reduce((n,x)=>n+x.e.length,0)+'</b>etapas</span><span><b>'+s.filter(x=>x.p).length+'</b>rurais prior.</span><span><b>'+load(s)+'</b>carga</span></div>'+
   s.map(x=>'<div class="dt"><span>'+fd(x.t)+(x.p?'<span class="tag">rural '+x.p+'</span>':'')+'</span><span>'+fe(x.e)+'</span></div>').join('')+'</div>'}).join(''):''}
 // Rural prioritária é contínua: vale nos dias com calendário (sem domingo, feriado ou furo) até 1 dia antes da próxima prioritária. O dia da etapa urbana 31 não entra (não há rural nesse dia).
+// Feriados de Bacabal/MA: nacionais, estadual e municipais. Datas fixas em 'MM-DD'.
+// Para incluir mais algum feriado (ex.: decreto municipal), acrescente uma linha em FER_EXTRA, no formato 'MM-DD':'Nome'.
+const FER_FIXOS={'01-01':'Confraternização Universal','04-17':'Aniversário de Bacabal','04-21':'Tiradentes','05-01':'Dia do Trabalho','07-28':'Adesão do Maranhão à Independência','09-07':'Independência do Brasil','10-01':'Santa Terezinha (padroeira de Bacabal)','10-12':'Nossa Senhora Aparecida','11-02':'Finados','11-15':'Proclamação da República','11-20':'Consciência Negra','12-25':'Natal'};
+const FER_EXTRA={};
+const pascoa=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),dd=((h+l-7*m+114)%31)+1;return Date.UTC(y,mo-1,dd)/864e5};
+const FER_CACHE={};
+function feriadosDe(y){if(FER_CACHE[y])return FER_CACHE[y];const r={};
+ Object.entries(Object.assign({},FER_FIXOS,FER_EXTRA)).forEach(([k,v])=>{const[mm,dd]=k.split('-');r[Date.UTC(y,+mm-1,+dd)/864e5]=v});
+ const pa=pascoa(y);r[pa-48]='Carnaval (ponto facultativo)';r[pa-47]='Carnaval (ponto facultativo)';r[pa-2]='Sexta-feira Santa';r[pa+60]='Corpus Christi (ponto facultativo)';
+ return FER_CACHE[y]=r}
+const feriado=t=>feriadosDe(dt(t).getUTCFullYear())[t]||null;
 function contMap(){const c={},ps=Object.keys(DB.P).map(k=>[+k,DB.P[k]]).sort((a,b)=>a[1]-b[1]);
  ps.forEach(([code,d],i)=>{const nx=i+1<ps.length?ps[i+1][1]:Infinity;DATES.forEach(x=>{if(x.t>d&&x.t<nx&&!x.e.includes(31))c[x.t]=code})});
  return c}
@@ -390,7 +403,7 @@ function calHTML(y,m,f,pr){const CT=contMap();
  let h=['DOMINGO','SEGUNDA','TERÇA','QUARTA','QUINTA','SEXTA','SÁBADO'].map(d=>'<div class="h">'+d+'</div>').join('');
  for(let i=0;i<off;i++)h+='<div class="z"></div>';
  for(let d=1;d<=n;d++){const t=first+d-1,x=G[t],wd=WD[dt(t).getUTCDay()];
-  if(!x){h+='<div class="cl fu"><div class="n">'+pad(d)+'</div><div class="w">'+wd+'</div><div class="f">FURO DE CALENDÁRIO</div></div>';continue}
+  if(!x){const fe=feriado(t);h+='<div class="cl fu'+(fe?' fer':'')+'"><div class="n">'+pad(d)+'</div><div class="w">'+wd+'</div>'+(fe?'<div class="f">FERIADO</div><div class="fn">'+esc(fe)+'</div>':'<div class="f">FURO DE CALENDÁRIO</div>')+'</div>';continue}
   const cp=CT[t],mon=who[t],all=sts(x),vis=all.filter(c=>!f.cat||(f.cat==='u'?x.k[c]==='u':x.k[c]!=='u'));
   const ok=(f.mon<0||mon===f.mon)&&vis.length&&(!f.q||all.some(c=>pad(c).includes(f.q)||String(c).includes(f.q))||(cp&&(pad(cp).includes(f.q)||String(cp).includes(f.q))));
   h+='<div class="cl'+(ok?'':' dim')+'"><div class="n">'+pad(d)+'</div><div class="w">'+wd+'</div>'+
@@ -451,7 +464,7 @@ function pdfCal(){
  // Compressão: s é o fator de escala (fontes e espaçamentos). Reduz até tudo caber em uma única folha.
  const info=(t,s)=>{if(t==null)return null;const x=G[t],st=x?sts(x):[],cp=x?CT[t]:null,mon=x?(who[t]!=null?names[who[t]]:'a definir'):'';
   let ml=[];if(x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);ml=doc.splitTextToSize('MONITOR: '+mon,cw-5*s)}
-  return{t,x,st,cp,ml,h:x?(14+(st.length+(cp?1:0))*3.8+1+ml.length*3.3+3.5)*s:19*s}};
+  return{t,x,st,cp,ml,fe:x?null:feriado(t),h:x?(14+(st.length+(cp?1:0))*3.8+1+ml.length*3.3+3.5)*s:19*s}};
  const rowsH=s=>rows.map(row=>Math.max(24*s,...row.map(t=>{const c=info(t,s);return c?c.h:0})));
  let yy=head();const bottom=H-9,avail=bottom-yy;
  let s=1;while(s>.45&&rowsH(s).reduce((a,b)=>a+b,0)>avail)s=+(s-.02).toFixed(2);
@@ -463,7 +476,9 @@ function pdfCal(){
    doc.setFillColor(255,255,255);doc.rect(x,yy,cw,h,'FD');
    doc.setFont('helvetica','bold');doc.setFontSize(13*s);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,yy+6.5*s);
    doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.setTextColor(0,0,0);doc.text(WD[dt(c.t).getUTCDay()],x+2,yy+10*s);
-   if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0,0,0);doc.text('FURO DE CALENDÁRIO',x+2,yy+15.5*s);return}
+   if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0,0,0);
+    if(c.fe){doc.text('FERIADO',x+2,yy+15.5*s);doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.text(doc.splitTextToSize(c.fe,cw-4),x+2,yy+19*s)}
+    else doc.text('FURO DE CALENDÁRIO',x+2,yy+15.5*s);return}
    let ty=yy+14.5*s;
    c.st.forEach(n=>{const k=c.x.k[n];mark(doc,k,x+3.2,ty-1.1*s,1.2*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7*s);doc.text(KL[k]+': '+pad(n),x+5.6,ty);ty+=3.8*s});
    if(c.cp){mark(doc,'c',x+3.2,ty-1.1*s,1.2*s);doc.setTextColor(0);doc.setFont('helvetica','normal');doc.setFontSize(7*s);doc.text(KL.p+': '+pad(c.cp),x+5.6,ty);ty+=3.8*s}
