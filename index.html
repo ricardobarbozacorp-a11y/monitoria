@@ -178,8 +178,7 @@ pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-rad
 <div><label>Categoria</label><select id="fcat"><option value="">Todas</option><option value="u">Urbana</option><option value="r">Rural</option></select></div>
 <div><label>Pesquisar etapa</label><input id="fq" placeholder="ex.: 25" inputmode="numeric"></div>
 </div>
-<button id="prt">IMPRIMIR CALENDÁRIO</button>
-<div id="pd" hidden>
+<div id="pd">
 <button id="pall">BAIXAR PDF — CALENDÁRIO COMPLETO</button>
 <span>ou</span><select id="pmon"></select>
 <button id="pone">BAIXAR PDF — CALENDÁRIO INDIVIDUAL</button>
@@ -780,7 +779,6 @@ $('go').onclick=()=>{if(!isAdm||lockOf(YM()))return;const lm=$('lm');
  setTimeout(()=>{draw();drawId='SORT-'+YM().replace('-','')+'-'+Date.now().toString(36).toUpperCase();
   lm.textContent=state?'':'Não foi possível montar uma distribuição com essas regras. Revise as férias e tente de novo.';render()},20)};
 ['fmon','fcat'].forEach(i=>$(i).onchange=renderCal);$('fm').onchange=()=>$('fm').value&&loadMonth($('fm').value);$('fq').oninput=renderCal;
-$('prt').onclick=()=>$('pd').hidden=!$('pd').hidden;
 $('pall').onclick=()=>{const[y,m]=view(),d=pdfCal();if(d)saveDoc(d,'Calendario_Leitura_'+asc(mesCap(m))+'_'+y+'.pdf')};
 $('pone').onclick=()=>{const[y,m]=view(),i=+$('pmon').value,d=pdfOne(i);if(d)saveDoc(d,'Calendario_Cadastro_'+asc(names[i].toUpperCase())+'_'+asc(mesCap(m))+'_'+y+'.pdf')};
 boot();
