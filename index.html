@@ -382,9 +382,9 @@ function renderSrt(){
  $('cards').innerHTML=state?state.map((a,m)=>{const s=a.slice().sort((x,y)=>x.t-y.t);
   return '<div class="card"><h3>'+esc(names[m])+vacTag(m)+'</h3><div class="st"><span><b>'+s.length+'</b>cadastros</span><span><b>'+s.reduce((n,x)=>n+x.e.length,0)+'</b>etapas</span><span><b>'+s.filter(x=>x.p).length+'</b>rurais prior.</span><span><b>'+load(s)+'</b>carga</span></div>'+
   s.map(x=>'<div class="dt"><span>'+fd(x.t)+(x.p?'<span class="tag">rural '+x.p+'</span>':'')+'</span><span>'+fe(x.e)+'</span></div>').join('')+'</div>'}).join(''):''}
-// Rural prioritária é contínua: vale nos dias com calendário (sem domingo, feriado ou furo) até 1 dia antes da próxima prioritária.
+// Rural prioritária é contínua: vale nos dias com calendário (sem domingo, feriado ou furo) até 1 dia antes da próxima prioritária. O dia da etapa urbana 31 não entra (não há rural nesse dia).
 function contMap(){const c={},ps=Object.keys(DB.P).map(k=>[+k,DB.P[k]]).sort((a,b)=>a[1]-b[1]);
- ps.forEach(([code,d],i)=>{const nx=i+1<ps.length?ps[i+1][1]:Infinity;DATES.forEach(x=>{if(x.t>d&&x.t<nx)c[x.t]=code})});
+ ps.forEach(([code,d],i)=>{const nx=i+1<ps.length?ps[i+1][1]:Infinity;DATES.forEach(x=>{if(x.t>d&&x.t<nx&&!x.e.includes(31))c[x.t]=code})});
  return c}
 function calHTML(y,m,f,pr){const CT=contMap();
  const first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay();
