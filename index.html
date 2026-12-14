@@ -155,6 +155,7 @@ th{font-size:11px;letter-spacing:.5px}
 .drop{border:1px dashed var(--bd);border-radius:8px;padding:12px;margin-bottom:10px}
 #pd{margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dr{display:grid;grid-template-columns:minmax(130px,1.2fr) 120px 2fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}.dr:first-child{border-top:0}
+.addm{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--bd)}.addm input{flex:1 1 220px;text-transform:uppercase}
 .dr .dd{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dr .dd label{font-size:12px;color:var(--mu)}.dr .dd input{margin-left:4px}
 @media (max-width:560px){.dr{grid-template-columns:1fr}}
 details.cy{font-size:13px;margin-top:6px}details.cy summary{cursor:pointer;color:var(--mu)}
@@ -204,7 +205,8 @@ pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-rad
 <div class="badges" id="val"></div></div>
 <div id="dsec"><h2>Disponibilidade dos monitores</h2><div class="card"><div id="dsp"></div>
 <div style="margin-top:10px"><button id="dsave">SALVAR DISPONIBILIDADE</button></div>
-<div class="lg" id="dmsg" role="status">Ativo participa de todo o calendário. Férias: informe início e fim; o monitor fica sem cadastros nesse período e volta a participar normalmente a partir do dia seguinte ao fim (mesmo dentro do mês).</div></div></div>
+<div class="addm"><input id="nmon" type="text" maxlength="60" placeholder="Nome do novo monitor" aria-label="Nome do novo monitor" autocomplete="off"><button class="sec" id="nadd">ADICIONAR NOVO MONITOR</button></div>
+<div class="lg" id="dmsg" role="status">Ativo participa de todo o calendário. Desligado: pede confirmação e exclui o nome da base. Férias: informe início e fim; o monitor fica sem cadastros nesse período e volta a participar normalmente a partir do dia seguinte ao fim (mesmo dentro do mês).</div></div></div>
 <h2>Tabela geral</h2>
 <div class="card tw"><table><thead><tr><th>Data</th><th>Etapas</th><th>Categoria</th><th>Monitor</th></tr></thead><tbody id="tb"></tbody></table></div>
 <h2>Quadros individuais</h2><div class="grid" id="cards"></div>
@@ -248,7 +250,11 @@ const MES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO
 const WD=['DOMINGO','SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
 const KL={u:'Urbana',p:'Rural prioritária',r:'Rural'},KO={u:0,p:1,r:2};
 const dt=t=>new Date(t*864e5),fd=t=>{const x=dt(t);return pad(x.getUTCDate())+'/'+pad(x.getUTCMonth()+1)+'/'+x.getUTCFullYear()};
-let names=['HITALO BRUNO','RICARDO BARBOZA','GABRIELA LOPES','JAIRO MOURA','VITOR JUAN'],G={},DATES=[],state=null,who={};
+let MON=[{id:1,nome:'HITALO BRUNO'},{id:2,nome:'RICARDO BARBOZA'},{id:3,nome:'GABRIELA LOPES'},{id:4,nome:'JAIRO MOURA'},{id:5,nome:'VITOR JUAN'}],GH=[],rosterDirty=true,ROSTER_ERR='';
+let names=MON.map(m=>m.nome),G={},DATES=[],state=null,who={};
+// Monitores desligados que ainda aparecem em calendários antigos viram "ghosts" (índices após os ativos).
+const syncNames=()=>{names=MON.map(m=>m.nome).concat(GH.map(()=>'MONITOR DESLIGADO'))};
+const idxOf=id=>{const i=MON.findIndex(m=>m.id===id);if(i>=0)return i;let g=GH.indexOf(id);if(g<0){GH.push(id);g=GH.length-1;names[MON.length+g]='MONITOR DESLIGADO'}return MON.length+g};
 const sts=x=>x.e.slice().sort((a,b)=>KO[x.k[a]]-KO[x.k[b]]||a-b);
 function build(){G={};const add=(t,c,k)=>{(G[t]=G[t]||{t,e:[],k:{},p:null}).e.push(+c);G[t].k[c]=k};
  for(const c in DB.U)add(DB.U[c],c,'u');for(const c in DB.R)add(DB.R[c],c,'r');
@@ -262,7 +268,7 @@ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i
 const PPOOL=[25,26,27,28,29,30],NPOOL=Array.from({length:18},(_,i)=>i+1).concat(Array.from({length:19},(_,i)=>i+31));
 const PS={p:new Set(PPOOL),n:new Set(NPOOL)},poolOf=c=>c>=25&&c<=30?'p':'n';
 function cycleFrom(rows){
- const d=[0,1,2,3,4].map(()=>({p:new Set(),n:new Set()}));
+ const d=MON.map(()=>({p:new Set(),n:new Set()}));
  rows.forEach(r=>r.e.forEach(c=>{const k=poolOf(c);if(!PS[k].has(c))return;const t=d[r.m][k];t.add(c);if(t.size>=PS[k].size)t.clear()}));
  return d}
 function cycleViol(a,base){
@@ -275,7 +281,8 @@ function draw(){
  if(lockOf(YM()))return;
  state=null;const codes=Object.keys(DB.P).map(Number).sort((a,b)=>a-b);
  if(codes.length!==6||!DATES.length)return;
- const base=cycleBase(),D=DATES.length,M=[0,1,2,3,4];
+ const base=cycleBase(),D=DATES.length,M=MON.map((_,i)=>i);
+ if(M.length<3)return;
  const w=M.map(m=>DATES.filter(x=>!onVac(m,x.t)).length),W=w.reduce((s,v)=>s+v,0);
  if(!W)return;
  const tg=w.map(v=>D*v/W),tl=load(DATES);
@@ -289,7 +296,7 @@ function draw(){
  // Prioritárias (25 a 30): poucas combinações, então testa todas e fica com a de menor custo.
  function prioPick(lvl,cap){
   const n=pg.length,cur=Array(n).fill(-1),per=M.map(()=>[]);let best=null,bc=1e18;
-  const leaf=()=>{if(!pa.every(m=>per[m].length>=1))return;
+  const leaf=()=>{if(M.length<=6&&!pa.every(m=>per[m].length>=1))return;
    const a=per.map(x=>x.slice()),v=cycleViol(a,base).length;
    const sz=M.map(m=>a[m].length),cost=v*1e5+(lvl>1?0:0)+Math.random();
    if(cost<bc){bc=cost;best=cur.slice()}};
@@ -324,7 +331,7 @@ function draw(){
  const cost=a=>cycleViol(a,base).length*30+dev(a)/100;
  function improve(a){let cur=cost(a),bestA=a.map(x=>x.slice()),bc=cur;const N=9000;
   for(let it=0;it<N&&bc>0;it++){const T=Math.max(.15,4*(1-it/N));
-   const i=Math.floor(Math.random()*5),j=Math.floor(Math.random()*5);if(i===j||!a[i].length)continue;
+   const i=Math.floor(Math.random()*M.length),j=Math.floor(Math.random()*M.length);if(i===j||!a[i].length)continue;
    const x=a[i][Math.floor(Math.random()*a[i].length)];
    if(onVac(j,x.t))continue;
    const ai=a[i].filter(z=>z!==x),o=[a[i],a[j]];
@@ -350,7 +357,7 @@ function draw(){
  state=best}
 function validate(){
  if(!state)return[['er','Sem solução viável com as restrições']];
- const o=[],M=[0,1,2,3,4];let mg=99;
+ const o=[],M=MON.map((_,i)=>i),SA=state.slice(0,M.length);let mg=99;
  state.forEach(a=>{const d=a.map(x=>x.t).sort((x,y)=>x-y);for(let i=1;i<d.length;i++)mg=Math.min(mg,d[i]-d[i-1])});
  o.push(mg>=3?['ok','Intervalo válido (mínimo '+mg+' dias)']:['er','Conflito de intervalo ('+mg+' dias)']);
  const seen={};state.forEach(a=>a.forEach(x=>x.e.forEach(c=>seen[c]=(seen[c]||0)+1)));
@@ -359,16 +366,16 @@ function validate(){
  const full=M.filter(m=>DATES.every(x=>!onVac(m,x.t))),anyVac=M.some(m=>MS[m]&&MS[m].st==='FERIAS'&&MS[m].ini&&MS[m].fim);
  const bv=[];state.forEach((a,m)=>a.forEach(x=>{if(onVac(m,x.t))bv.push(names[m]+' em '+fd(x.t))}));
  if(bv.length)o.push(['er','Monitor em férias com cadastro: '+bv.join('; ')]);
- else if(anyVac&&full.length<5)o.push(['ok','Férias respeitadas (sem cadastros durante o período de férias)']);
- const cs=state.map(x=>x.length),ls=state.map(load),fc=full.map(m=>cs[m]),fl=full.map(m=>ls[m]);
+ else if(anyVac&&full.length<M.length)o.push(['ok','Férias respeitadas (sem cadastros durante o período de férias)']);
+ const cs=SA.map(x=>x.length),ls=SA.map(load),fc=full.map(m=>cs[m]),fl=full.map(m=>ls[m]);
  const sc=fc.length>1?Math.max(...fc)-Math.min(...fc):0,sl=fl.length>1?Math.max(...fl)-Math.min(...fl):0;
  o.push(sc<=1?['ok','Cadastros equilibrados ('+cs.join('/')+')']:['wr','Desequilíbrio de cadastros ('+cs.join('/')+')']);
  o.push(sl<=6?['ok','Carga equilibrada (diferença '+sl+')']:['wr','Desequilíbrio de carga (diferença '+sl+')']);
- const pr=state.map(a=>a.filter(x=>x.p).length),pgs=Object.values(DB.P).map(t=>G[t]).filter(Boolean);
+ const pr=SA.map(a=>a.filter(x=>x.p).length),pgs=Object.values(DB.P).map(t=>G[t]).filter(Boolean);
  const pa=M.filter(m=>pgs.some(x=>!onVac(m,x.t)));
  const pmax=Math.max(...pr),pminAll=Math.min(...pr),pminPart=pa.length?Math.min(...pa.map(m=>pr[m])):1;
- if(pmax>2||(full.length===5&&pminAll<1))o.push(['er','Distribuição rural inválida']);
- else if(pminPart<1)o.push(['wr','Rurais prioritários: '+pr.join('/')+' (monitor sem prioritária)']);
+ if(pmax>2||(full.length===M.length&&M.length<=6&&pminAll<1))o.push(['er','Distribuição rural inválida']);
+ else if(pminPart<1&&M.length<=6)o.push(['wr','Rurais prioritários: '+pr.join('/')+' (monitor sem prioritária)']);
  else o.push(['ok','Rurais prioritários: '+pr.join('/')]);
  if(HCready){const v=cycleViol(state,cycleBase());
   if(v.length){const l=v.slice(0,6).map(x=>names[x.m].split(' ')[0]+' '+pad(x.c)).join(', ')+(v.length>6?'…':'');
@@ -414,9 +421,10 @@ function filt(){return{mon:+$('fmon').value,cat:$('fcat').value,q:$('fq').value.
 function view(){const v=$('fm').value.split('-');return[+v[0],v[1]-1]}
 function renderCal(){const[y,m]=view();$('ct').textContent=MES[m]+' DE '+y;$('cal').outerHTML=calHTML(y,m,filt()).replace('class="cal"','class="cal" id="cal"')}
 function render(){
+ if(rosterDirty){rosterDirty=false;renderNames()}
  who={};if(state)state.forEach((a,m)=>a.forEach(x=>who[x.t]=m));
- const opt=(all)=>(all?'<option value="-1">TODOS OS MONITORES</option>':'')+names.map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
- const fm=$('fmon').value,pm=$('pmon').value;$('fmon').innerHTML=opt(1);$('pmon').innerHTML=opt(0);
+ const opt=(all,lim)=>(all?'<option value="-1">TODOS OS MONITORES</option>':'')+names.slice(0,lim==null?names.length:lim).map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
+ const fm=$('fmon').value,pm=$('pmon').value;$('fmon').innerHTML=opt(1);$('pmon').innerHTML=opt(0,MON.length);
  if(fm)$('fmon').value=fm;if(pm)$('pmon').value=pm;
  renderCal();renderSrt();renderLock();renderPdfs();bindSel();renderDsp();renderCycle()}
 function andJoin(a){return a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]}
@@ -515,14 +523,14 @@ function pdfOne(i){
 const SB_URL='https://veayywrdicygoewrollq.supabase.co',SB_KEY='sb_publishable_qKZ5uBdt031oq8bsEdKXYQ_zZKt10Es';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 let CP={},LKI={},PD=[],HIST=[],isAdm=false,drawId=null;
-let MS=[0,1,2,3,4].map(()=>({st:'ATIVO',ini:'',fim:''})),MS_ERR='',HC=[],HCready=false;
+let MS=MON.map(()=>({st:'ATIVO',ini:'',fim:''})),MS_ERR='',HC=[],HCready=false;
 const YM=()=>DB.y+'-'+pad(DB.m+1),ymL=ym=>{const p=ym.split('-');return MES[+p[1]-1]+'/'+p[0]};
 const when=a=>new Date(a).toLocaleString('pt-BR'),dstr=t=>dt(t).toISOString().slice(0,10);
 const pt=d=>{const[a,b,c]=d.split('-').map(Number);return Date.UTC(a,b-1,c)/864e5};
 const lockOf=ym=>CP[ym]&&CP[ym].status==='BLOQUEADO'?Object.assign({ym},LKI[ym]||{}):null;
 const onVac=(m,t)=>{const v=MS[m];return !!(v&&v.st==='FERIAS'&&v.ini&&v.fim&&t>=pt(v.ini)&&t<=pt(v.fim))};
 const vacTag=m=>{const v=MS[m];if(!v||v.st!=='FERIAS'||!v.ini||!v.fim||!DATES.length)return'';if(pt(v.fim)<DATES[0].t||pt(v.ini)>DATES[DATES.length-1].t)return'';return '<span class="tag" style="background:var(--wr);color:var(--act)">férias '+fd(pt(v.ini)).slice(0,5)+' a '+fd(pt(v.fim)).slice(0,5)+'</span>'};
-const mc=x=>who[x.t]==null?'—':(isAdm&&state&&!lockOf(YM()))?'<select data-t="'+x.t+'">'+names.map((n,i)=>'<option value="'+i+'"'+(i===who[x.t]?' selected':'')+(onVac(i,x.t)&&i!==who[x.t]?' disabled':'')+'>'+esc(n)+(onVac(i,x.t)?' (férias)':'')+'</option>').join('')+'</select>':'<b>'+esc(names[who[x.t]])+'</b>';
+const mc=x=>who[x.t]==null?'—':(isAdm&&state&&!lockOf(YM()))?'<select data-t="'+x.t+'">'+names.slice(0,MON.length).map((n,i)=>'<option value="'+i+'"'+(i===who[x.t]?' selected':'')+(onVac(i,x.t)&&i!==who[x.t]?' disabled':'')+'>'+esc(n)+(onVac(i,x.t)?' (férias)':'')+'</option>').join('')+'</select>':'<b>'+esc(names[who[x.t]])+'</b>';
 function bindSel(){document.querySelectorAll('#tb select').forEach(s=>s.onchange=()=>{const t=+s.dataset.t,i=who[t],j=+s.value,x=G[t];if(i==null||i===j)return;if(onVac(j,t)){$('lm').textContent=names[j]+' está de férias em '+fd(t)+'.';render();return}state[i]=state[i].filter(y=>y!==x);state[j].push(x);render()})}
 async function loadMonth(ym){
  const[y,mm]=ym.split('-').map(Number);$('fm').value=ym;
@@ -530,29 +538,53 @@ async function loadMonth(ym){
  CP[ym]=cp.data||undefined;PD=pd.data||[];
  const U={},R={},P={};(et.data||[]).forEach(r=>(r.tipo==='URBANA'?U:R)[r.etapa]=pt(r.data));
  Object.keys(R).map(Number).sort((a,b)=>a-b).filter((n,i)=>i%3===0&&i<18).forEach((n,i)=>P[25+i]=R[n]);
- DB={y,m:mm-1,U,R,P};build();state=null;drawId=null;LKI[ym]=null;
+ GH=[];names.length=MON.length;DB={y,m:mm-1,U,R,P};build();state=null;drawId=null;LKI[ym]=null;
  if(lockOf(ym)){const s=await sb.from('sorteios').select('id,confirmado_em').eq('ym',ym).eq('status','CONFIRMADO').maybeSingle();
   if(s.data){const at=await sb.from('atribuicoes').select('data,monitor_id').eq('sorteio_id',s.data.id);
-   LKI[ym]={drawId:'SORT-'+s.data.id.slice(0,8).toUpperCase(),at:s.data.confirmado_em};state=[[],[],[],[],[]];
-   (at.data||[]).forEach(r=>{const g=G[pt(r.data)];if(g)state[r.monitor_id-1].push(g)})}}
+   LKI[ym]={drawId:'SORT-'+s.data.id.slice(0,8).toUpperCase(),at:s.data.confirmado_em};state=MON.map(()=>[]);
+   (at.data||[]).forEach(r=>{const g=G[pt(r.data)];if(!g)return;const i=idxOf(r.monitor_id);while(state.length<=i)state.push([]);state[i].push(g)})}}
  await loadHistCad(ym);render()}
-const SQL_MS=['create table if not exists public.monitores_status (',
-'  monitor_id int primary key check (monitor_id between 1 and 5),',
+const SQL_MS=['-- 1) tabela de disponibilidade (ativo / férias)',
+'create table if not exists public.monitores_status (',
+'  monitor_id int primary key,',
 "  status text not null default 'ATIVO' check (status in ('ATIVO','FERIAS')),",
 '  ferias_inicio date,','  ferias_fim date,',
 '  atualizado_em timestamptz not null default now(),',
 "  constraint ferias_ok check (status = 'ATIVO' or (ferias_inicio is not null and ferias_fim is not null and ferias_fim >= ferias_inicio))",');',
-'insert into public.monitores_status (monitor_id) select g from generate_series(1,5) g on conflict do nothing;',
+'alter table public.monitores_status drop constraint if exists monitores_status_monitor_id_check;',
 'alter table public.monitores_status enable row level security;',
+'drop policy if exists ms_leitura on public.monitores_status;',
+'drop policy if exists ms_admin on public.monitores_status;',
 'create policy ms_leitura on public.monitores_status for select to anon, authenticated using (true);',
 'create policy ms_admin on public.monitores_status for all to authenticated using (public.is_admin()) with check (public.is_admin());',
 'grant select on public.monitores_status to anon, authenticated;',
-'grant insert, update on public.monitores_status to authenticated;'].join('\n');
+'grant insert, update, delete on public.monitores_status to authenticated;',
+'',
+'-- 2) cadastro de monitores: coluna ativo e permissões do administrador',
+'alter table public.monitores add column if not exists ativo boolean not null default true;',
+'grant select on public.monitores to anon, authenticated;',
+'grant insert, update on public.monitores to authenticated;',
+'do $$ begin',
+'  if exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=\'public\' and c.relname=\'monitores\' and c.relrowsecurity)',
+'     and not exists (select 1 from pg_policies where schemaname=\'public\' and tablename=\'monitores\' and policyname=\'monitores_admin\') then',
+'    create policy monitores_admin on public.monitores for all to authenticated using (public.is_admin()) with check (public.is_admin());',
+'  end if;',
+'end $$;',
+'',
+'insert into public.monitores_status (monitor_id) select id from public.monitores where ativo on conflict do nothing;'].join('\n');
+async function loadRoster(){
+ let r=await sb.from('monitores').select('id,nome,ativo').order('id'),tem=true;
+ if(r.error){tem=false;r=await sb.from('monitores').select('id,nome').order('id')}
+ if(r.error||!r.data||!r.data.length)return;
+ ROSTER_ERR=tem?'':'A coluna "ativo" ainda não existe na tabela de monitores. Execute o SQL abaixo para liberar desligar e adicionar monitores.';
+ MON=r.data.filter(x=>x.ativo!==false).map(x=>({id:x.id,nome:x.nome}));
+ GH=[];syncNames();rosterDirty=true}
+async function reloadRoster(){await loadRoster();await loadMs();state=null;drawId=null;await loadMonth(YM())}
 async function loadMs(){
- const r=await sb.from('monitores_status').select('monitor_id,status,ferias_inicio,ferias_fim').order('monitor_id');
- if(r.error){MS_ERR='A tabela de disponibilidade (monitores_status) ainda não existe ou não pode ser lida: '+r.error.message;return}
- MS_ERR='';MS=[0,1,2,3,4].map(()=>({st:'ATIVO',ini:'',fim:''}));
- (r.data||[]).forEach(x=>{const i=x.monitor_id-1;if(i>=0&&i<5)MS[i]={st:x.status==='FERIAS'?'FERIAS':'ATIVO',ini:x.ferias_inicio||'',fim:x.ferias_fim||''}})}
+ const r=await sb.from('monitores_status').select('monitor_id,status,ferias_inicio,ferias_fim');
+ if(r.error){MS_ERR='A tabela de disponibilidade (monitores_status) ainda não existe ou não pode ser lida: '+r.error.message;MS=MON.map(()=>({st:'ATIVO',ini:'',fim:''}));return}
+ MS_ERR='';const by={};(r.data||[]).forEach(x=>by[x.monitor_id]=x);
+ MS=MON.map(m=>{const x=by[m.id];return x?{st:x.status==='FERIAS'?'FERIAS':'ATIVO',ini:x.ferias_inicio||'',fim:x.ferias_fim||''}:{st:'ATIVO',ini:'',fim:''}})}
 // Histórico de cadastro: vem das atribuições dos sorteios CONFIRMADOS de meses anteriores (salvas ao confirmar).
 async function loadHistCad(ym){
  HC=[];HCready=false;if(!isAdm)return;
@@ -562,38 +594,72 @@ async function loadHistCad(ym){
  const ids=Object.values(last).map(r=>r.id),ymOf={};Object.values(last).forEach(r=>ymOf[r.id]=r.ym);
  if(ids.length){const at=await sb.from('atribuicoes').select('sorteio_id,data,monitor_id,etapas').in('sorteio_id',ids).limit(5000);
   if(at.error)return;
-  HC=(at.data||[]).map(r=>({ym:ymOf[r.sorteio_id],t:pt(r.data),m:r.monitor_id-1,e:(r.etapas||[]).map(Number)})).filter(r=>r.m>=0&&r.m<5).sort((a,b)=>a.t-b.t)}
+  HC=(at.data||[]).map(r=>({ym:ymOf[r.sorteio_id],t:pt(r.data),m:MON.findIndex(x=>x.id===r.monitor_id),e:(r.etapas||[]).map(Number)})).filter(r=>r.m>=0).sort((a,b)=>a.t-b.t)}
  HCready=true}
+function renderNames(){const nm=$('names');if(!nm)return;nm.innerHTML='';
+ MON.forEach((mo,i)=>{const e=document.createElement('input');e.value=names[i];e.setAttribute('aria-label','Monitor '+(i+1));
+  e.oninput=()=>{if(lockOf(YM()))return;names[i]=e.value.trim()||('MONITOR '+(i+1));render()};nm.appendChild(e)})}
 function renderDsp(){
  const box=$('dsp');if(!box)return;
- if(MS_ERR){$('dsave').disabled=true;box.innerHTML='<div class="bn lk">'+esc(MS_ERR)+'</div><details class="cy" open><summary>SQL para criar a tabela (execute no SQL Editor do Supabase e recarregue a página)</summary><pre class="sql">'+esc(SQL_MS)+'</pre></details>';return}
+ const sqlBox='<details class="cy" open><summary>SQL para criar/atualizar as tabelas (execute no SQL Editor do Supabase e recarregue a página)</summary><pre class="sql">'+esc(SQL_MS)+'</pre></details>';
+ if($('nadd'))$('nadd').disabled=!!(MS_ERR||ROSTER_ERR);
+ if(MS_ERR){$('dsave').disabled=true;box.innerHTML='<div class="bn lk">'+esc(MS_ERR)+'</div>'+sqlBox;return}
  $('dsave').disabled=false;
- box.innerHTML=names.map((n,m)=>{const v=MS[m],f=v.st==='FERIAS';
+ box.innerHTML=(ROSTER_ERR?'<div class="bn lk">'+esc(ROSTER_ERR)+'</div>'+sqlBox:'')+MON.map((mo,m)=>{const n=names[m],v=MS[m],f=v.st==='FERIAS';
   const volta=f&&v.fim?'<span class="lg" style="margin:0">volta em '+fd(pt(v.fim)+1).slice(0,5)+'</span>':'';
-  return '<div class="dr"><b>'+esc(n)+'</b><select class="dst" data-m="'+m+'" aria-label="Situação de '+esc(n)+'"><option value="ATIVO"'+(f?'':' selected')+'>Ativo</option><option value="FERIAS"'+(f?' selected':'')+'>Férias</option></select><div class="dd">'+
+  return '<div class="dr"><b>'+esc(n)+'</b><select class="dst" data-m="'+m+'" aria-label="Situação de '+esc(n)+'"><option value="ATIVO"'+(f?'':' selected')+'>Ativo</option><option value="FERIAS"'+(f?' selected':'')+'>Férias</option><option value="DESLIGADO">Desligado</option></select><div class="dd">'+
   (f?'<label>Início<input type="date" data-m="'+m+'" data-k="ini" value="'+esc(v.ini||'')+'"></label><label>Fim<input type="date" data-m="'+m+'" data-k="fim" value="'+esc(v.fim||'')+'"></label>'+volta:'<span class="lg" style="margin:0">Participa de todo o calendário</span>')+'</div></div>'}).join('');
- box.querySelectorAll('.dst').forEach(e=>e.onchange=()=>{const v=MS[+e.dataset.m];v.st=e.value;if(v.st==='ATIVO'){v.ini='';v.fim=''}renderDsp()});
+ box.querySelectorAll('.dst').forEach(e=>e.onchange=async()=>{const i=+e.dataset.m,v=MS[i];
+  if(e.value==='DESLIGADO'){
+   if(!confirm('Confirmar o desligamento de '+names[i]+'?\n\nO nome será excluído da base e o monitor deixará de participar dos sorteios. Nos calendários já confirmados ele aparecerá como "MONITOR DESLIGADO". Esta ação não pode ser desfeita.')){renderDsp();return}
+   await desligar(i);return}
+  v.st=e.value;if(v.st==='ATIVO'){v.ini='';v.fim=''}renderDsp()});
  box.querySelectorAll('input[type=date]').forEach(e=>e.onchange=()=>{MS[+e.dataset.m][e.dataset.k]=e.value;renderDsp()})}
+async function desligar(i){const m=$('dmsg'),mon=MON[i];if(!isAdm||!mon)return;
+ if(ROSTER_ERR){m.textContent='Execute o SQL desta seção antes de desligar monitores.';renderDsp();return}
+ m.textContent='Desligando '+names[i]+'…';
+ const r=await sb.from('monitores').update({nome:'DESLIGADO',ativo:false}).eq('id',mon.id);
+ if(r.error){m.textContent='Erro ao desligar: '+r.error.message;renderDsp();return}
+ await sb.from('monitores_status').delete().eq('monitor_id',mon.id);
+ m.textContent='Monitor desligado: o nome foi excluído da base e ele não participa mais dos sorteios.';
+ await reloadRoster();$('dmsg').textContent='Monitor desligado: o nome foi excluído da base e ele não participa mais dos sorteios. Refaça o sorteio do mês, se ainda não confirmado.'}
+async function addMon(){const inp=$('nmon'),m=$('dmsg'),nome=inp.value.trim().toUpperCase().replace(/\s+/g,' ');
+ if(!isAdm)return;
+ if(!nome){m.textContent='Informe o nome do novo monitor.';return}
+ if(MON.some(x=>x.nome.toUpperCase()===nome)){m.textContent='Já existe um monitor ativo com esse nome.';return}
+ if(ROSTER_ERR||MS_ERR){m.textContent='Execute o SQL desta seção antes de adicionar monitores.';return}
+ m.textContent='Adicionando '+nome+'…';
+ const last=await sb.from('monitores').select('id').order('id',{ascending:false}).limit(1);
+ const id=((last.data&&last.data[0]&&last.data[0].id)||0)+1;
+ let r=await sb.from('monitores').insert({id,nome,ativo:true});
+ if(r.error)r=await sb.from('monitores').insert({nome,ativo:true});
+ if(r.error){m.textContent='Erro ao adicionar: '+r.error.message;return}
+ const q=await sb.from('monitores').select('id').eq('nome',nome).eq('ativo',true).order('id',{ascending:false}).limit(1);
+ const nid=q.data&&q.data[0]?q.data[0].id:id;
+ const st=await sb.from('monitores_status').upsert({monitor_id:nid,status:'ATIVO',ferias_inicio:null,ferias_fim:null,atualizado_em:new Date().toISOString()},{onConflict:'monitor_id'});
+ inp.value='';await reloadRoster();
+ $('dmsg').textContent='Monitor '+nome+' adicionado e ativo.'+(st.error?' (Não foi possível gravar a disponibilidade: '+st.error.message+')':'')+' Refaça o sorteio do mês, se ainda não confirmado.'}
 function renderCycle(){
  if(!$('cyc'))return;$('cym').textContent=ymL(YM());
  if(!isAdm||!HCready){$('cyc').innerHTML='';$('hcadh').innerHTML='';$('hcad').innerHTML='';return}
  const b=cycleBase();
- $('cyc').innerHTML=names.map((n,m)=>{
+ $('cyc').innerHTML=names.slice(0,MON.length).map((n,m)=>{
   const dp=[...b[m].p].sort((x,y)=>x-y),dn=[...b[m].n].sort((x,y)=>x-y),rp=PPOOL.filter(c=>!b[m].p.has(c)),rn=NPOOL.filter(c=>!b[m].n.has(c));
   return '<div class="card"><h3>'+esc(n)+'</h3><div class="st"><span><b>'+dp.length+'/'+PPOOL.length+'</b>prioritárias feitas</span><span><b>'+dn.length+'/'+NPOOL.length+'</b>demais feitas</span></div>'+
   '<div style="font-size:13px"><b>Prioritárias que faltam:</b> '+(fe(rp)||'—')+'</div>'+
   '<details class="cy"><summary>Demais etapas que faltam ('+rn.length+')</summary>'+(fe(rn)||'—')+'</details>'+
   '<details class="cy"><summary>Já cadastradas neste ciclo</summary>Prioritárias: '+(fe(dp)||'—')+'<br>Demais: '+(fe(dn)||'—')+'</details></div>'}).join('');
- $('hcadh').innerHTML='<tr><th>Competência</th>'+names.map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr>';
+ $('hcadh').innerHTML='<tr><th>Competência</th>'+names.slice(0,MON.length).map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr>';
  const yms=[...new Set(HC.map(r=>r.ym))].sort().reverse();
- $('hcad').innerHTML=yms.map(y=>'<tr><td>'+ymL(y)+'</td>'+names.map((_,m)=>{const e=[].concat(...HC.filter(r=>r.ym===y&&r.m===m).map(r=>r.e)).sort((p,q)=>p-q);
+ $('hcad').innerHTML=yms.map(y=>'<tr><td>'+ymL(y)+'</td>'+names.slice(0,MON.length).map((_,m)=>{const e=[].concat(...HC.filter(r=>r.ym===y&&r.m===m).map(r=>r.e)).sort((p,q)=>p-q);
   return '<td>'+(e.length?e.map(c=>PS.p.has(c)?'<b>'+pad(c)+'</b>':pad(c)).join(', '):'—')+'</td>'}).join('')+'</tr>').join('')||'<tr><td colspan="6">Nenhum cadastro confirmado em meses anteriores.</td></tr>'}
+$('nadd').onclick=addMon;$('nmon').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addMon()}};
 $('dsave').onclick=async()=>{const m=$('dmsg');if(!isAdm||MS_ERR)return;
- for(let i=0;i<5;i++){const v=MS[i];if(v.st==='FERIAS'){
+ for(let i=0;i<MON.length;i++){const v=MS[i];if(v.st==='FERIAS'){
   if(!v.ini||!v.fim){m.textContent='Informe o início e o fim das férias de '+names[i]+'.';return}
   if(v.fim<v.ini){m.textContent='O fim das férias de '+names[i]+' é anterior ao início.';return}}}
  m.textContent='Salvando…';
- const rows=MS.map((v,i)=>({monitor_id:i+1,status:v.st,ferias_inicio:v.st==='FERIAS'?v.ini:null,ferias_fim:v.st==='FERIAS'?v.fim:null,atualizado_em:new Date().toISOString()}));
+ const rows=MS.map((v,i)=>({monitor_id:MON[i].id,status:v.st,ferias_inicio:v.st==='FERIAS'?v.ini:null,ferias_fim:v.st==='FERIAS'?v.fim:null,atualizado_em:new Date().toISOString()}));
  const r=await sb.from('monitores_status').upsert(rows,{onConflict:'monitor_id'});
  if(r.error){m.textContent='Erro ao salvar: '+r.error.message;return}
  m.textContent=state&&!lockOf(YM())?'Disponibilidade salva. O sorteio em tela foi feito antes desta alteração: refaça o sorteio.':'Disponibilidade salva. Vale para os próximos sorteios.';
@@ -668,7 +734,7 @@ $('conf').onclick=async()=>{
  lm('Confirmando…');
  const s=await sb.from('sorteios').insert({ym,status:'RASCUNHO'}).select('id').single();
  if(s.error){lm('Erro: '+s.error.message);return}
- const rows=[];state.forEach((a,i)=>a.forEach(x=>rows.push({sorteio_id:s.data.id,data:dstr(x.t),monitor_id:i+1,etapas:x.e})));
+ const rows=[];state.forEach((a,i)=>a.forEach(x=>rows.push({sorteio_id:s.data.id,data:dstr(x.t),monitor_id:(MON[i]||{id:i+1}).id,etapas:x.e})));
  let e=(await sb.from('atribuicoes').insert(rows)).error;
  if(!e)e=(await sb.rpc('confirmar_sorteio',{p_sorteio:s.data.id})).error;
  if(e){await sb.from('sorteios').delete().eq('id',s.data.id);lm('Não confirmado: '+e.message);return}
@@ -706,8 +772,7 @@ $('cad2').onclick=async()=>{const m=$('lmsg');m.textContent='Cadastrando…';
  }catch(e){m.textContent='Falha de rede ao chamar a função criar-admin: '+e.message}};
 async function boot(){
  DB={y:2026,m:10,U:{},R:{},P:{}};build();render();
- const n=await sb.from('monitores').select('id,nome').order('id');
- if(n.data&&n.data.length===5){names=n.data.map(x=>x.nome);[...$('names').children].forEach((e,i)=>e.value=names[i])}
+ await loadRoster();
  await loadMs();await checkAdmin();
  const cs=await sb.from('competencias').select('ym').order('ym',{ascending:false}).limit(1);
  await loadMonth(cs.data&&cs.data[0]?cs.data[0].ym:'2026-11');
@@ -785,9 +850,8 @@ $('proc').onclick=async()=>{
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
  ['cal','srt','upl'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t)});
-const nm=$('names');names.forEach((n,i)=>{const e=document.createElement('input');e.value=n;e.setAttribute('aria-label','Monitor '+(i+1));
- e.oninput=()=>{if(lockOf(YM()))return;names[i]=e.value.trim()||('MONITOR '+(i+1));render()};nm.appendChild(e)});
 $('go').onclick=()=>{if(!isAdm||lockOf(YM()))return;const lm=$('lm');
+if(MON.length<3){lm.textContent='São necessários pelo menos 3 monitores ativos para o sorteio (6 rurais prioritárias, no máximo 2 por monitor).';return}
  if(MS_ERR){lm.textContent='Crie a tabela de disponibilidade (SQL na seção Disponibilidade dos monitores) antes de sortear.';return}
  if(!HCready){lm.textContent='O histórico de cadastros não carregou. Recarregue a página antes de sortear.';return}
  lm.textContent='Sorteando…';
