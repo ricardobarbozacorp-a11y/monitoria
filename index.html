@@ -39,19 +39,39 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 .cal>div{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:7px;min-width:0;overflow-wrap:anywhere}
 .cal .h{background:var(--pr);font-weight:700;font-size:12px;text-align:center}
 .cal .z{background:var(--bg)}
-.cl{background:var(--card);min-height:96px}.cl.dim{opacity:.3}.cl.fu{background:var(--bg)}
-.cl .n{font-size:20px;font-weight:700;line-height:1}.cl .w{font-size:10px;color:var(--mu);margin-bottom:5px}
-.cl .e{font-size:12px;margin:2px 0;display:flex;align-items:center;gap:5px}
+.cl{background:var(--card);min-height:150px;display:flex;flex-direction:column;gap:4px}.cl.dim{opacity:.3}.cl.fu{background:var(--bg)}
+.cl .top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:2px 6px;min-height:36px}
+/* Mesclagem visual das etapas prioritárias 25–30, incluindo apenas furos internos. */
+.cal{display:block!important;min-width:790px;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.cal>.hrow,.cal>.week{padding:0!important;border:0!important}
+.cal .hrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal .hrow .h{padding:9px 4px;border-right:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.cal .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:150px}
+.cal .week>.cl,.cal .week>.z,.cal .week>.stage-merge{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:7px;min-width:0;overflow-wrap:anywhere}
+.cal .week>.z{background:var(--bg)}
+.stage-merge{grid-row:1;display:flex;flex-direction:column;gap:0;padding:0!important;overflow:hidden;background:var(--card);border:1px solid var(--stage-color,var(--rp));border-radius:15px}
+.stage-head{height:29px;min-height:29px;display:flex;align-items:center;gap:7px;padding:0 10px;background:var(--stage-bg,rgba(255,177,76,.22));border-bottom:2px solid var(--stage-color,var(--rp));color:var(--tx);font-size:12px;font-weight:700}
+.stage-head .dot{width:9px;height:9px;border-radius:50%;background:var(--stage-color,var(--rp));flex:none}
+.stage-days{display:grid;grid-template-columns:repeat(var(--span),minmax(0,1fr));flex:1;min-height:150px}
+.stage-days>.cl{min-height:150px;border:0;border-right:1px dashed var(--bd);border-radius:0;padding:7px;background:transparent}
+.stage-days>.cl:last-child{border-right:0}
+.stage-days>.cl.fu{background:rgba(0,0,0,.08)}
+.stage-days .n{font-size:34px}
+
+.cl .n{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
+.cl .pr{display:flex;align-items:center;gap:4px;padding-top:4px;color:var(--rp);white-space:nowrap}.cl .pr b{color:var(--mu);font-weight:700;font-size:15px}.cl .pr span{color:var(--mu);font-weight:500;font-size:12px}.cl .pr .ast{width:15px;height:15px;flex:none}
+.cl .e span{color:var(--mu);font-weight:500;font-size:11.5px}
+.cl .e{font-size:13.5px;font-weight:600;margin:1px 0;display:flex;align-items:center;gap:7px}
 .e::before,.mk{content:"";flex:none;display:inline-block;width:9px;height:9px;box-sizing:border-box;border:2px solid transparent}
 .mk{vertical-align:-1px;margin-right:4px}
 .e.u::before,.mk.u{background:var(--ur);border-color:var(--ur);border-radius:1px}
 .e.r::before,.mk.r{background:transparent;border-color:var(--ru);border-radius:50%}
 .e.p::before,.mk.p{background:var(--rp);border-color:var(--rp);border-radius:50%}
-.e.p{font-weight:700}
+.cl .e.p{font-weight:800}
 .e.c{color:var(--mu)}
 .e.c::before,.mk.c{content:"";width:12px;height:12px;border:0;margin:-1px;background:var(--rp);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8v10.4M1.5 3.4l9 5.2M1.5 8.6l9-5.2' stroke='%23000' stroke-width='1.9' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8v10.4M1.5 3.4l9 5.2M1.5 8.6l9-5.2' stroke='%23000' stroke-width='1.9' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
 .mk.c{display:inline-block;margin:0 4px 0 -1px;vertical-align:-2px}
-.cl .m{margin-top:6px;font-weight:700;font-size:13px;background:var(--pr);border-radius:4px;padding:3px 5px}
+.cl .m{margin-top:auto;font-weight:800;font-size:12.5px;text-transform:uppercase;line-height:1.2;background:var(--pr);border-radius:4px;padding:6px 9px}
 .fu .f{font-size:11px;font-weight:700;color:var(--fu);margin-top:6px}
 .fer .f{color:var(--wr)}.fer .fn{font-size:11px;color:var(--mu);margin-top:2px;line-height:1.25}
 .bn{padding:10px 12px;border-radius:8px;font-weight:700;margin-bottom:8px}.bn.lk{background:var(--erb);color:var(--er)}.bn.op{background:var(--okb);color:var(--ok)}
@@ -139,7 +159,7 @@ th{font-size:11px;letter-spacing:.5px}
  .cal .h{display:flex!important;visibility:visible!important;opacity:1!important;background:#4b4b4b!important;color:#fff!important;font-size:9pt!important;min-height:25px!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
  .cl,.cl.fu,.cal .z{background:#fff!important;color:#000!important}
  .cl.dim{opacity:1!important}
- .cl .n,.cl .w,.cl .e,.cl .m,.fu .f{color:#000!important}
+ .cl .n,.cl .w,.cl .e,.cl .m,.fu .f,.cl .pr,.cl .pr b,.cl .pr span,.cl .e span{color:#000!important}
  .cl .m{background:#eee!important;border:1px solid #999!important}
  .cl .e::before,.mk{border-color:#000!important}
  .cl .e.u::before,.cl .e.p::before,.mk.u,.mk.p{background:#000!important}
@@ -149,7 +169,16 @@ th{font-size:11px;letter-spacing:.5px}
  .app{display:block!important}.sb,.hero{display:none!important}.mw{display:block!important}main{padding:0!important;max-width:none!important}
  .cw{background:none!important;border:0!important;padding:0!important;border-radius:0!important}
  #lgd{background:none!important;border:0!important;padding:0!important;color:#000!important}
- .cal{border-radius:0!important;overflow:visible!important}
+ .cal{display:block!important;border-radius:0!important;overflow:visible!important}
+ .cal>.hrow,.cal>.week{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;padding:0!important;border:0!important;min-width:0!important}
+ .cal>.hrow>.h{display:flex!important;align-items:center;justify-content:center;min-height:25px!important;padding:5px!important}
+ .cal>.week>.cl,.cal>.week>.z,.cal>.week>.stage-merge{padding:5px!important;min-width:0!important;border-color:#777!important;break-inside:avoid;page-break-inside:avoid}
+ .stage-merge{background:#fff!important;border:1px solid #555!important;border-radius:8px!important;padding:0!important}
+ .stage-head{height:23px!important;min-height:23px!important;background:#e5e5e5!important;color:#000!important;border-bottom:1px solid #555!important;padding:0 7px!important}
+ .stage-head .dot{background:#333!important}
+ .stage-days{min-height:150px!important}
+ .stage-days>.cl{padding:5px!important;border-right:1px dashed #999!important}
+ .stage-days>.cl.fu{background:#f7f7f7!important}
 }
 .lg{font-size:12px;color:var(--mu);margin:8px 0}
 .drop{border:1px dashed var(--bd);border-radius:8px;padding:12px;margin-bottom:10px}
@@ -405,18 +434,55 @@ const feriado=t=>feriadosDe(dt(t).getUTCFullYear())[t]||null;
 function contMap(){const c={},ps=Object.keys(DB.P).map(k=>[+k,DB.P[k]]).sort((a,b)=>a[1]-b[1]);
  ps.forEach(([code,d],i)=>{const nx=i+1<ps.length?ps[i+1][1]:Infinity;DATES.forEach(x=>{if(x.t>d&&x.t<nx&&!x.e.includes(31))c[x.t]=code})});
  return c}
-function calHTML(y,m,f,pr){const CT=contMap();
- const first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay();
- let h=['DOMINGO','SEGUNDA','TERÇA','QUARTA','QUINTA','SEXTA','SÁBADO'].map(d=>'<div class="h">'+d+'</div>').join('');
- for(let i=0;i<off;i++)h+='<div class="z"></div>';
- for(let d=1;d<=n;d++){const t=first+d-1,x=G[t],wd=WD[dt(t).getUTCDay()];
-  if(!x){const fe=feriado(t);h+='<div class="cl fu'+(fe?' fer':'')+'"><div class="n">'+pad(d)+'</div><div class="w">'+wd+'</div>'+(fe?'<div class="f">FERIADO</div><div class="fn">'+esc(fe)+'</div>':'<div class="f">FURO DE CALENDÁRIO</div>')+'</div>';continue}
-  const cp=CT[t],mon=who[t],all=sts(x),vis=all.filter(c=>!f.cat||(f.cat==='u'?x.k[c]==='u':x.k[c]!=='u'));
-  const ok=(f.mon<0||mon===f.mon)&&vis.length&&(!f.q||all.some(c=>pad(c).includes(f.q)||String(c).includes(f.q))||(cp&&(pad(cp).includes(f.q)||String(cp).includes(f.q))));
-  h+='<div class="cl'+(ok?'':' dim')+'"><div class="n">'+pad(d)+'</div><div class="w">'+wd+'</div>'+
-  vis.map(c=>'<div class="e '+x.k[c]+'">'+KL[x.k[c]]+': '+pad(c)+'</div>').join('')+(cp&&f.cat!=='u'?'<div class="e c" title="Etapa contínua: não é para cadastro">Rural prioritária: '+pad(cp)+'</div>':'')+
-  '<div class="m">MONITOR: '+(mon!=null?esc(names[mon]):'a definir')+'</div></div>'}
- return '<div class="cal">'+h+'</div>'}
+function priorityIntervals(first,n){
+ const out=[],CT=contMap();
+ for(let code=25;code<=30;code++){
+  const days=DATES.filter(x=>(x.p===code||CT[x.t]===code)&&x.t>=first&&x.t<first+n).map(x=>x.t).sort((a,b)=>a-b);
+  if(days.length<2)continue;
+  let start=days[0],prev=days[0];
+  for(let i=1;i<days.length;i++){
+   const cur=days[i];let blocked=false;
+   for(let t=prev+1;t<cur;t++)if(G[t]&&(G[t].p!==code&&CT[t]!==code)){blocked=true;break;}
+   if(blocked){if(prev>start)out.push({code,start,end:prev});start=cur;}
+   prev=cur;
+  }
+  if(prev>start)out.push({code,start,end:prev});
+ }
+ return out.sort((a,b)=>a.start-b.start);
+}
+function dayCellHTML(t,f,CT){
+ const d=dt(t).getUTCDate(),x=G[t];
+ if(!x){const fe=feriado(t);return '<div class="cl fu'+(fe?' fer':'')+'"><div class="top"><div class="n">'+pad(d)+'</div></div>'+(fe?'<div class="f">FERIADO</div><div class="fn">'+esc(fe)+'</div>':'<div class="f">FURO DE CALENDÁRIO</div>')+'</div>'}
+ const cp=CT[t],mon=who[t],all=sts(x),vis=all.filter(c=>!f.cat||(f.cat==='u'?x.k[c]==='u':x.k[c]!=='u'));
+ const ok=(f.mon<0||mon===f.mon)&&vis.length&&(!f.q||all.some(c=>pad(c).includes(f.q)||String(c).includes(f.q))||(cp&&(pad(cp).includes(f.q)||String(cp).includes(f.q))));
+ const tr=cp&&f.cat!=='u'?'<div class="pr" title="Etapa contínua: não é para cadastro"><svg class="ast" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8v10.4M1.5 3.4l9 5.2M1.5 8.6l9-5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/></svg><span>etapa:</span><b>'+pad(cp)+'</b></div>':'';
+ return '<div class="cl'+(ok?'':' dim')+'"><div class="top"><div class="n">'+pad(d)+'</div>'+tr+'</div>'+vis.map(c=>'<div class="e '+x.k[c]+'"><span>etapa:</span>'+pad(c)+'</div>').join('')+'<div class="m">'+(mon!=null?esc(names[mon]):'A DEFINIR')+'</div></div>';
+}
+function calHTML(y,m,f,pr){
+ const CT=contMap(),first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay(),intervals=priorityIntervals(first,n);
+ let h='<div class="hrow">'+['DOMINGO','SEGUNDA','TERÇA','QUARTA','QUINTA','SEXTA','SÁBADO'].map(d=>'<div class="h">'+d+'</div>').join('')+'</div>';
+ const total=Math.ceil((off+n)/7);
+ for(let r=0;r<total;r++){
+  const rowStart=first+(r*7-off),rowEnd=rowStart+6;let col=0,used=new Set();
+  h+='<div class="week">';
+  while(col<7){
+   const t=rowStart+col,valid=t>=first&&t<first+n;
+   const interval=valid?intervals.find(a=>t>=a.start&&t<=a.end):null;
+   if(interval){
+    const segStart=Math.max(t,interval.start),segEnd=Math.min(rowEnd,interval.end,first+n-1),span=segEnd-segStart+1;
+    const colors={25:['#ffb45c','rgba(255,180,92,.22)'],26:['#4ed0c2','rgba(78,208,194,.20)'],27:['#a88bff','rgba(168,139,255,.20)'],28:['#f071b5','rgba(240,113,181,.20)'],29:['#9ddd36','rgba(157,221,54,.20)'],30:['#63a9ff','rgba(99,169,255,.20)']};
+    const [color,bg]=colors[interval.code];
+    h+='<div class="stage-merge" style="grid-column:'+(col+1)+' / span '+span+';--span:'+span+';--stage-color:'+color+';--stage-bg:'+bg+'"><div class="stage-head"><span class="dot"></span><span>etapa&nbsp; '+pad(interval.code)+'</span></div><div class="stage-days" style="--span:'+span+'">';
+    for(let q=segStart;q<=segEnd;q++)h+=dayCellHTML(q,f,CT);
+    h+='</div></div>';col+=span;continue;
+   }
+   if(!valid){h+='<div class="z"></div>';col++;continue}
+   h+=dayCellHTML(t,f,CT);col++;
+  }
+  h+='</div>';
+ }
+ return '<div class="cal">'+h+'</div>';
+}
 function filt(){return{mon:+$('fmon').value,cat:$('fcat').value,q:$('fq').value.trim()}}
 function view(){const v=$('fm').value.split('-');return[+v[0],v[1]-1]}
 function renderCal(){const[y,m]=view();$('ct').textContent=MES[m]+' DE '+y;$('cal').outerHTML=calHTML(y,m,filt()).replace('class="cal"','class="cal" id="cal"')}
@@ -448,7 +514,7 @@ function mark(doc,k,cx,cy,r){
 function legend(doc,x,y){[['u','Urbana'],['r','Rural (32 a 49)'],['p','Rural prioritária (25 a 30)'],['c','Rural prioritária contínua (informativa, não é cadastro)']].forEach(([k,l])=>{mark(doc,k,x+1.3,y-1.1,1.2);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(0);doc.text(l,x+4,y);x+=doc.getTextWidth(l)+12})}
 function pdfCal(){
  const doc=newDoc('landscape');if(!doc)return null;
- const CT=contMap(),[y,m]=view(),W=297,H=210,mg=8,cw=(W-2*mg)/7,first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay();
+ const CT=contMap(),[y,m]=view(),W=297,H=210,mg=8,cw=(W-2*mg)/7,first=Date.UTC(y,m,1)/864e5,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),off=dt(first).getUTCDay(),pIntervals=priorityIntervals(first,n);
  const head=()=>{doc.addImage(LOGO_PDF,'PNG',W-mg-15*LOGO_RATIO,mg-2,15*LOGO_RATIO,15);doc.setFont('helvetica','bold');doc.setTextColor(0);doc.setFontSize(15);doc.text('CALENDÁRIO DE LEITURA E ATRIBUIÇÃO',W/2,mg+5,{align:'center'});
   doc.setFontSize(11);doc.text(MES[m]+' DE '+y,W/2,mg+11,{align:'center'});legend(doc,mg,mg+16);
   const y0=mg+19;
@@ -471,8 +537,8 @@ function pdfCal(){
  for(let r=0;r<rows.length;r++)for(let c=0;c<7;c++)if(rows[r][c]===undefined)rows[r][c]=null;
  // Compressão: s é o fator de escala (fontes e espaçamentos). Reduz até tudo caber em uma única folha.
  const info=(t,s)=>{if(t==null)return null;const x=G[t],st=x?sts(x):[],cp=x?CT[t]:null,mon=x?(who[t]!=null?names[who[t]]:'a definir'):'';
-  let ml=[];if(x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);ml=doc.splitTextToSize('MONITOR: '+mon,cw-5*s)}
-  return{t,x,st,cp,ml,fe:x?null:feriado(t),h:x?(14+(st.length+(cp?1:0))*3.8+1+ml.length*3.3+3.5)*s:19*s}};
+  let ml=[];if(x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);ml=doc.splitTextToSize(String(mon).toUpperCase(),cw-5*s)}
+  const pg=pIntervals.find(a=>t>=a.start&&t<=a.end);return{t,x,st,cp,ml,fe:x?null:feriado(t),pg:pg?pg.code:null,h:x?(13+st.length*3.8+1+ml.length*3.3+3.5+(pg?5.2:0))*s:(pg?24.2:19)*s}};
  const rowsH=s=>rows.map(row=>Math.max(24*s,...row.map(t=>{const c=info(t,s);return c?c.h:0})));
  let yy=head();const bottom=H-9,avail=bottom-yy;
  let s=1;while(s>.45&&rowsH(s).reduce((a,b)=>a+b,0)>avail)s=+(s-.02).toFixed(2);
@@ -482,16 +548,25 @@ function pdfCal(){
   cells.forEach((c,i)=>{const x=mg+i*cw;doc.setDrawColor(125,125,125);doc.setFillColor(255,255,255);doc.setTextColor(0,0,0);doc.setLineWidth(.25);
    if(!c){doc.setFillColor(255,255,255);doc.rect(x,yy,cw,h,'FD');return}
    doc.setFillColor(255,255,255);doc.rect(x,yy,cw,h,'FD');
-   doc.setFont('helvetica','bold');doc.setFontSize(13*s);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,yy+6.5*s);
-   doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.setTextColor(0,0,0);doc.text(WD[dt(c.t).getUTCDay()],x+2,yy+10*s);
+   doc.setFont('helvetica','bold');doc.setFontSize(19*s);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,yy+(c.pg?12.2:7.4)*s);
+   if(c.cp){const xr=x+cw-2,by=yy+(c.pg?9.2:4.6)*s;doc.setFont('helvetica','bold');doc.setFontSize(7.5*s);doc.setTextColor(70,70,70);const nw=doc.getTextWidth(pad(c.cp));doc.text(pad(c.cp),xr,by,{align:'right'});
+    doc.setFont('helvetica','normal');doc.setFontSize(6.2*s);doc.setTextColor(90,90,90);const lw=doc.getTextWidth('etapa:');doc.text('etapa:',xr-nw-1,by,{align:'right'});mark(doc,'c',xr-nw-1-lw-2.3*s,by-1.2*s,1.15*s);doc.setTextColor(0,0,0)}
    if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0,0,0);
-    if(c.fe){doc.text('FERIADO',x+2,yy+15.5*s);doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.text(doc.splitTextToSize(c.fe,cw-4),x+2,yy+19*s)}
-    else doc.text('FURO DE CALENDÁRIO',x+2,yy+15.5*s);return}
-   let ty=yy+14.5*s;
-   c.st.forEach(n=>{const k=c.x.k[n];mark(doc,k,x+3.2,ty-1.1*s,1.2*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7*s);doc.text(KL[k]+': '+pad(n),x+5.6,ty);ty+=3.8*s});
-   if(c.cp){mark(doc,'c',x+3.2,ty-1.1*s,1.2*s);doc.setTextColor(0);doc.setFont('helvetica','normal');doc.setFontSize(7*s);doc.text(KL.p+': '+pad(c.cp),x+5.6,ty);ty+=3.8*s}
+    if(c.fe){doc.text('FERIADO',x+2,yy+(c.pg?20.3:15.5)*s);doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.text(doc.splitTextToSize(c.fe,cw-4),x+2,yy+(c.pg?23.8:19)*s)}
+    else doc.text('FURO DE CALENDÁRIO',x+2,yy+(c.pg?20.3:15.5)*s);return}
+   let ty=yy+(c.pg?18.2:13.4)*s;
+   c.st.forEach(n=>{const k=c.x.k[n];mark(doc,k,x+3.2,ty-1.1*s,1.2*s);
+    doc.setFont('helvetica','normal');doc.setFontSize(6.2*s);doc.setTextColor(90,90,90);doc.text('etapa:',x+5.6,ty);const lw=doc.getTextWidth('etapa:');
+    doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7.4*s);doc.text(pad(n),x+5.6+lw+1.2,ty);ty+=3.8*s});
    ty+=0.5*s;const bh=(c.ml.length*3.3+1.8)*s;doc.setFillColor(238,238,238);doc.rect(x+1.5,ty-2.4*s,cw-3,bh,'F');
    doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0);c.ml.forEach((l,j)=>doc.text(l,x+2.5,ty+j*3.3*s))});
+  // Faixas mescladas das etapas prioritárias: incluem apenas dias entre a primeira e a última ocorrência da mesma etapa.
+  const palette={25:[255,180,92],26:[78,208,194],27:[168,139,255],28:[240,113,181],29:[157,221,54],30:[99,169,255]};
+  pIntervals.forEach(a=>{const segStart=Math.max(first+ri*7-off,a.start),segEnd=Math.min(first+ri*7-off+6,a.end,first+n-1);if(segStart>segEnd)return;
+   const c0=segStart-(first+ri*7-off),span=segEnd-segStart+1,bx=mg+c0*cw,by=yy,bw=span*cw,col=palette[a.code];
+   doc.setFillColor(col[0],col[1],col[2]);doc.setDrawColor(col[0],col[1],col[2]);doc.roundedRect(bx+.4,by+.4,bw-.8,4.5,.8,.8,'FD');
+   doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(25,35,45);doc.circle(bx+2.8,by+2.65,0.9,'F');doc.text('etapa '+pad(a.code),bx+5,by+3.1);
+  });
   yy+=h});
  stamp(doc);return doc}
 function pdfOne(i){
@@ -513,8 +588,8 @@ function pdfOne(i){
   doc.setFont('helvetica','bold');doc.setFontSize(15*s);doc.setTextColor(0);doc.text(fd(x.t),mg+3,yy+9*s);
   doc.setFontSize(10*s);doc.text(WD[dt(x.t).getUTCDay()],mg+3,yy+15*s);
   let ty=yy+8*s;doc.setFontSize(12*s);
-  st.forEach(n=>{const k=x.k[n];mark(doc,k,mg+58.6,ty-1.4*s,1.6*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.text(KL[k]+': '+pad(n),mg+63,ty);ty+=7*s});
-  if(CT[x.t]){mark(doc,'c',mg+58.6,ty-1.4*s,1.6*s);doc.setTextColor(0);doc.setFont('helvetica','normal');doc.text(KL.p+': '+pad(CT[x.t]),mg+63,ty);ty+=7*s}
+  st.forEach(n=>{const k=x.k[n];mark(doc,k,mg+58.6,ty-1.4*s,1.6*s);doc.setTextColor(0);doc.setFont('helvetica',k==='p'?'bold':'normal');doc.text('etapa: '+pad(n),mg+63,ty);ty+=7*s});
+  if(CT[x.t]){mark(doc,'c',mg+58.6,ty-1.4*s,1.6*s);doc.setTextColor(0);doc.setFont('helvetica','normal');doc.text('etapa: '+pad(CT[x.t]),mg+63,ty);ty+=7*s}
   yy+=h+gap*s});
  if(ds.length){doc.setFont('helvetica','bold');doc.setFontSize(11*s);if(yy+10*s>H-14){doc.addPage();yy=mg}
   doc.text('Total: '+ds.length+' cadastros · '+ds.reduce((a,x)=>a+x.e.length,0)+' etapas',mg,yy+6*s)}
