@@ -187,6 +187,7 @@ pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-rad
 .esc-calendar>div{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:7px;min-width:0}.esc-calendar .eh{text-align:center;background:var(--pr);font-size:12px;font-weight:700}.esc-calendar .eday{min-height:112px}.esc-calendar .outside{opacity:.4}.esc-calendar .enum{text-align:right;color:var(--mu);font-weight:700;margin-bottom:8px}.esc-calendar .event{border-radius:5px;padding:7px 8px;margin:4px 0;font-size:12px;font-weight:700;overflow-wrap:anywhere;border-left:3px solid var(--event);background:color-mix(in srgb,var(--event) 20%,var(--card));color:var(--tx)}
 
 .esc-calendar>div{padding:3px}.esc-calendar .eday{min-height:46px}.esc-calendar .enum{font-size:11px;font-weight:800;margin:0;padding:3px 4px}.esc-calendar .event{display:flex;align-items:center;gap:5px;padding:4px 5px;margin:1px 0;font-size:11px;line-height:1.2;border-radius:3px}.esc-calendar .event-date{flex:none;font-weight:800;font-variant-numeric:tabular-nums}.esc-calendar .event-name{min-width:0;overflow-wrap:anywhere}.esc-calendar .eh{padding:6px 3px}
+.esc-calendar .event-stages{display:block;font-size:10px;line-height:1.2;margin-top:2px}.esc-calendar .esc-stages{font-size:11px;line-height:1.25;padding:3px 4px;color:var(--tx);overflow-wrap:anywhere}.esc-calendar .esc-stages b{font-weight:800}
 </style></head><body>
 <div class="app">
 <aside class="sb">
@@ -986,8 +987,18 @@ function renderEsc(){
   Object.entries(plan.off).forEach(([id,t])=>{const i=MON.findIndex(v=>String(v.id)===id);if(i<0)return;const colors=['#6fa8ff','#f5b95f','#c4a1ff','#ff8d9a','#4ade9a'];events.set(t,[...(events.get(t)||[]),{name:names[i],color:colors[i%colors.length]}])});
  }
  if(first>=escStart&&dt(first).getUTCDay()===0&&!events.has(first))events.set(first,[{name:'Folga Coletiva',color:'#2fd0b0'}]);
+ const escCT=contMap();
  let html=['DOMINGO','SEGUNDA','TERÇA','QUARTA','QUINTA','SEXTA','SÁBADO'].map(d=>'<div class="eh">'+d+'</div>').join('');
- for(let t=start;t<=end;t++){const out=t<first||t>last;const ev=out||t<escStart?[]:[...(events.get(t)||[])];if(!out&&t>=escStart){const f=feriado(t);if(f)ev.unshift({name:'Feriado · '+f,color:'#ff7d61'});else if(dt(t).getUTCDay()!==0&&!G[t])ev.push({name:'Furo de calendário',color:'#f5b95f'});}html+='<div class="eday'+(out?' outside':'')+'">'+(ev.length?ev.map(e=>'<div class="event" style="--event:'+e.color+'"><span class="event-date">'+pad(dt(t).getUTCDate())+'/'+pad(dt(t).getUTCMonth()+1)+'</span><span class="event-name">'+esc(e.name)+'</span></div>').join(''):'<div class="enum">'+pad(dt(t).getUTCDate())+'/'+pad(dt(t).getUTCMonth()+1)+'</div>')+'</div>'}
+ for(let t=start;t<=end;t++){
+  const out=t<first||t>last, sunday=dt(t).getUTCDay()===0, date=pad(dt(t).getUTCDate())+'/'+pad(dt(t).getUTCMonth()+1);
+  const stages=!out&&!sunday&&G[t]?[...new Set([...G[t].e,...(escCT[t]?[escCT[t]]:[])])].sort((a,b)=>a-b):[];
+  const stageText=stages.length?(stages.length>1?'etapas ':'etapa ')+stages.map(pad).join(', ').replace(/, ([^,]+)$/,' e $1'):'';
+  const ev=out||t<escStart?[]:[...(events.get(t)||[])];
+  if(!out&&t>=escStart){const f=feriado(t);if(f)ev.unshift({name:'Feriado · '+f,color:'#ff7d61'});else if(!sunday&&!G[t])ev.push({name:'Furo de calendário',color:'#f5b95f'});}
+  const special=e=>e.name==='Folga Coletiva'||e.name==='Furo de calendário'||e.name.startsWith('Feriado · ');
+  const hasSpecial=ev.some(special);
+  html+='<div class="eday'+(out?' outside':'')+'">'+(!hasSpecial||stageText?'<div class="esc-stages">'+(!hasSpecial?'<b>'+date+'</b>':'')+(stageText?' '+esc(stageText):'')+'</div>':'')+ev.map(e=>'<div class="event" style="--event:'+e.color+'">'+(special(e)?'<b class="event-date">'+date+'</b>':'')+'<span class="event-name">'+esc(e.name)+'</span></div>').join('')+'</div>';
+ }
  $('etb').innerHTML=html;$('emsg').textContent=(escRemoteError?'Tabela de escala indisponível. Trocas desativadas. ': '')+(warnings.join(' ')||'Escala 5x2 automática, vigente desde 16/12/2026. Trocas salvas no Supabase.') ;$('eswap').disabled=$('ereset').disabled=escRemoteError||!isAdm;
 }
 $('eswap').onclick=async()=>{
