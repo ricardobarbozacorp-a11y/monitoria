@@ -35,7 +35,8 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase}tr.p td{background:va
 .dt{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:14px}
 .tag{font-size:11px;background:var(--ac);color:var(--act);border-radius:4px;padding:1px 5px;margin-left:6px}
 .cw{overflow-x:auto}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(104px,1fr));min-width:790px;border-top:1px solid var(--bd);border-left:1px solid var(--bd)}
+.cal{position:relative;display:grid;grid-template-columns:repeat(7,minmax(104px,1fr));min-width:790px;border-top:1px solid var(--bd);border-left:1px solid var(--bd)}
+.cal::after{content:"";position:absolute;inset:0;box-shadow:inset -1px 0 var(--bd);pointer-events:none;z-index:2}
 .cal>div{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:7px;min-width:0;overflow-wrap:anywhere}
 .cal .h{background:var(--pr);font-weight:700;font-size:12px;text-align:center}
 .cal .z{background:var(--bg)}
@@ -141,7 +142,7 @@ th{font-size:11px;letter-spacing:.5px}
  html,body{background:#fff!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body{font-size:10pt}
  main{max-width:none;margin:0;padding:0}
- #lgn,#aus,.tabs,#t-srt,#t-upl,#cb .card .flt,#prt,#pd,#opd,
+ #lgn,#aus,.tabs,#t-srt,#t-upl,#t-esc,#cb .card .flt,#prt,#pd,#opd,
  #t-cal>h2:not(#ct){display:none!important}
  .lg{color:#000!important;margin:0 0 3mm!important;font-size:8pt!important}
  #t-cal{display:block!important}
@@ -188,6 +189,7 @@ pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-rad
 <div class="nt">Painel</div>
 <div class="tabs" id="tabs">
 <button data-t="cal" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendário de leitura e atribuição</button>
+<button data-t="esc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4m-7 8 2 2 4-4"/></svg>Escala Monitores</button>
 <button data-t="srt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Sorteio e distribuição</button>
 <button data-t="upl" id="tupl" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Upload de calendários</button></div>
 <div class="sbf"><div class="nt">Gestão</div><button class="sec" id="lgn">Entrar (administrador)</button><span id="aus" class="lg"></span><small class="ver">v5</small></div>
@@ -216,6 +218,12 @@ pre.sql{overflow:auto;background:var(--bg);border:1px solid var(--bd);border-rad
 <h2>PDFs dos calendários originais</h2><div id="opd" style="display:flex;gap:8px;flex-wrap:wrap"></div>
 </section>
 
+<section id="t-esc" hidden>
+<div class="hero"><div><h2>Escala Monitores</h2><p>Escala 5x2: domingo coletivo e uma folga individual por semana.</p></div></div>
+<div class="card fbar"><label for="em">Mês/Ano</label><input type="month" id="em"><span id="emsg" class="lg"></span></div>
+<div class="card tw"><table><thead><tr><th>Data</th><th>Calendário</th><th>Folgas</th><th>Em atividade</th></tr></thead><tbody id="etb"></tbody></table></div>
+<p class="lg">Folgas individuais priorizam furos de calendário, nunca o início das etapas 25 a 30 nem o dia de cadastro atribuído ao monitor. Férias são exibidas separadamente. Semanas de segunda a domingo; datas de meses vizinhos aparecem para completar a semana.</p>
+</section>
 <section id="t-srt" hidden>
 <div class="hero"><div><h2>Sorteio e distribuição</h2><p>Defina a disponibilidade, realize o sorteio por rodízio e confirme o calendário do mês.</p></div></div>
 <div class="card" id="lk"></div>
@@ -487,7 +495,7 @@ function render(){
  const opt=(all,lim)=>(all?'<option value="-1">TODOS OS MONITORES</option>':'')+names.slice(0,lim==null?names.length:lim).map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
  const fm=$('fmon').value,pm=$('pmon').value;$('fmon').innerHTML=opt(1);$('pmon').innerHTML=opt(0,MON.length);
  if(fm)$('fmon').value=fm;if(pm)$('pmon').value=pm;
- renderCal();renderSrt();renderLock();renderPdfs();bindSel();renderDsp();renderCycle()}
+ renderCal();renderEsc();renderSrt();renderLock();renderPdfs();bindSel();renderDsp();renderCycle()}
 function andJoin(a){return a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]}
 const CC={u:[75,75,75],r:[75,75,75],p:[0,0,0]};
 const asc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
@@ -578,6 +586,7 @@ function pdfCal(){
     if(i>0){doc.setDrawColor(0,0,0);doc.setLineWidth(.25);doc.setLineDashPattern([.9,.9],0);doc.line(sx,by+bd,sx,by+bh);doc.setLineDashPattern([],0)}
     drawDay(info(t,s,true),sx,yy+bd)});
    doc.setDrawColor(0,0,0);doc.setLineWidth(.55);strokeBlk(doc,bx,by,bw,bh,2.6,sg.openL,sg.openR)});
+  doc.setDrawColor(0,0,0);doc.setLineWidth(.2);doc.line(mg,yy,mg,yy+h);doc.line(W-mg,yy,W-mg,yy+h);
   yy+=h});
  stamp(doc);return doc}
 function pdfOne(i){
@@ -932,10 +941,38 @@ $('proc').onclick=async()=>{
   $('um').textContent='Confira os dados extraídos e confirme.';
   $('ap').onclick=()=>aplicar(r,u)
  }catch(e){$('um').textContent='Erro: '+e.message}};
+function renderEsc(){
+ const [y,m]=view();if(!Number.isFinite(y)||!Number.isFinite(m))return;
+ $('em').value=y+'-'+pad(m+1);
+ const first=Date.UTC(y,m,1)/864e5,last=Date.UTC(y,m+1,0)/864e5;
+ const start=first-(dt(first).getUTCDay()+6)%7,end=last+(7-dt(last).getUTCDay())%7;
+ const protectedDays=new Set(Object.values(DB.P));
+ let html='',warnings=[];
+ if(!DATES.length){$('etb').innerHTML='';$('emsg').textContent='Calendário não carregado.';return}
+ for(let w=start;w<=end;w+=7){
+  const days=Array.from({length:7},(_,i)=>w+i),off=days.map(()=>[]),pending=[];
+  const order=MON.map((_,i)=>i).sort((a,b)=>((a+Math.floor(w/7))%MON.length)-((b+Math.floor(w/7))%MON.length));
+  for(const i of order){
+   const candidates=days.slice(0,6).filter(t=>t>=first&&t<=last&&!protectedDays.has(t)&&who[t]!==i&&!onVac(i,t));
+   if(days.every(t=>onVac(i,t)))continue;
+   candidates.sort((a,b)=>off[a-w].length-off[b-w].length||Number(!!G[a])-Number(!!G[b])||((a-w+i+Math.floor(w/7))%6)-((b-w+i+Math.floor(w/7))%6));
+   if(candidates.length)off[candidates[0]-w].push(i);else pending.push(names[i]);
+  }
+  if(pending.length)warnings.push(fd(w)+': sem folga definida para '+pending.join(', '));
+  if(w<first||w+6>last)warnings.push('Semana de '+fd(w)+': conferir continuidade com o mês vizinho.');
+  for(const t of days){const sun=dt(t).getUTCDay()===0,out=t<first||t>last,ids=off[t-w],vac=MON.map((_,i)=>i).filter(i=>onVac(i,t));
+   const label=out?'Outro mês':protectedDays.has(t)?'Início rural '+pad(G[t].p):G[t]?'Etapas '+G[t].e.map(pad).join(', '):feriado(t)||'Furo de calendário';
+   const list=a=>a.map(i=>esc(names[i])).join(', ')||'—';
+   html+='<tr><td>'+fd(t)+' · '+WD[dt(t).getUTCDay()]+'</td><td>'+esc(label)+'</td><td>'+(sun?'Folga coletiva':out?'A conferir':list(ids))+(vac.length?'<div class="lg">Férias: '+list(vac)+'</div>':'')+'</td><td>'+(sun?'—':out?'A conferir':list(MON.map((_,i)=>i).filter(i=>!ids.includes(i)&&!vac.includes(i))))+'</td></tr>';
+  }
+ }
+ $('etb').innerHTML=html;$('emsg').textContent=(!state?'Distribuição ainda não confirmada/carregada; escala provisória. ':'')+(warnings.join(' ')||'Escala calculada automaticamente.');
+}
+$('em').onchange=()=>{if($('em').value)loadMonth($('em').value)};
 // ui
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
- ['cal','srt','upl'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t)});
+ ['cal','srt','upl','esc'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t)});
 $('go').onclick=()=>{if(!isAdm||lockOf(YM()))return;const lm=$('lm');
 if(MON.length<3){lm.textContent='São necessários pelo menos 3 monitores ativos para o sorteio (6 rurais prioritárias, no máximo 2 por monitor).';return}
  if(MS_ERR){lm.textContent='Crie a tabela de disponibilidade (SQL na seção Disponibilidade dos monitores) antes de sortear.';return}
