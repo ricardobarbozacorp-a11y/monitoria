@@ -962,7 +962,7 @@ function escCadastro(t){let d=t-1;while(dt(d).getUTCDay()===0||feriado(d))d--;re
 let escNextWho={};
 async function loadEscNext(ym){escNextWho={};const [y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m,1)),next=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1);const r=await sb.from('sorteios').select('id').eq('ym',next).eq('status','CONFIRMADO').maybeSingle();if(r.error)return false;if(!r.data)return true;const a=await sb.from('atribuicoes').select('data,monitor_id').eq('sorteio_id',r.data.id);if(a.error)return false;for(const x of a.data||[]){const i=MON.findIndex(v=>String(v.id)===String(x.monitor_id));if(i>=0)escNextWho[pt(x.data)]=i}return true}
 function escHasCadastro(t,i){return Object.entries({...escNextWho,...who}).some(([d,m])=>(i===undefined||m===i)&&escCadastro(+d)===t)}
-function escAllowed(i,t){return t>=escStart&&!feriado(t)&&!Object.values(DB.P).includes(t)&&!escHasCadastro(t,i)&&!onVac(i,t)}
+function escAllowed(i,t){return t>=escStart&&!feriado(t)&&!escHasCadastro(t,i)&&!onVac(i,t)}
 function renderEsc(){
  const [y,m]=view();if(!Number.isFinite(y)||!Number.isFinite(m))return;
  $('em').value=y+'-'+pad(m+1);$('ect').textContent=MES[m]+' DE '+y;
@@ -970,19 +970,24 @@ function renderEsc(){
  const start=first-dt(first).getUTCDay(),end=last+6-dt(last).getUTCDay();
  const selected=$('emon').value;$('emon').innerHTML='<option value="collective">Folga Coletiva</option>'+MON.map((v,i)=>'<option value="'+i+'">'+esc(names[i])+'</option>').join('');if([...$('emon').options].some(o=>o.value===selected))$('emon').value=selected;
  $('edate').min=y===2026&&m===11?'2026-12-16':$('em').value+'-01';$('edate').max=$('em').value+'-'+pad(dt(last).getUTCDate());
- let warnings=[],saved=escSaved(), events=new Map();escWeeks=new Map();
+ let warnings=[],saved=escSaved(), events=new Map(), previousOff={};escWeeks=new Map();
+ const fixedWeek=escStart-2, revisedWeek=fixedWeek+7;
+ const fixedNames={"JAIRO MOURA":0,"VITOR JUAN":1,"RICARDO BARBOZA":2,"GABRIELA LOPES":3};
+ const normEsc=n=>n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();
  if(!DATES.length){$('etb').innerHTML='';$('emsg').textContent='Calendário não carregado.';return}
  // Semanas de segunda a domingo, mesmo com exibição iniciada no domingo.
  for(let w=first-(dt(first).getUTCDay()+6)%7;w<=last;w+=7){
   if(w+6<escStart)continue;
   const days=Array.from({length:7},(_,i)=>w+i),off={},collective=w+6;
   const order=MON.map((_,i)=>i).sort((a,b)=>((a+Math.floor(w/7))%MON.length)-((b+Math.floor(w/7))%MON.length));
-  for(const i of order){if(days.every(t=>onVac(i,t)))continue;
+  if(w===fixedWeek){for(const i of order){const k=normEsc(names[i]);if(Object.prototype.hasOwnProperty.call(fixedNames,k)){const t=escStart+fixedNames[k];off[MON[i].id]=t;if(!escAllowed(i,t))warnings.push('Folga informada para '+names[i]+' em '+fd(t)+' requer conferência de cadastro/disponibilidade.');}}}
+  for(const i of order){if(days.every(t=>onVac(i,t))||Object.prototype.hasOwnProperty.call(off,MON[i].id))continue;
    const candidates=days.slice(0,6).filter(t=>t>=first&&t<=last&&escAllowed(i,t));
-   candidates.sort((a,b)=>Object.values(off).filter(t=>t===a).length-Object.values(off).filter(t=>t===b).length||Number(!!G[a])-Number(!!G[b])||((a-w+i+Math.floor(w/7))%6)-((b-w+i+Math.floor(w/7))%6));
+   candidates.sort((a,b)=>Object.values(off).filter(t=>t===a).length-Object.values(off).filter(t=>t===b).length||(w===revisedWeek&&previousOff[MON[i].id]!==undefined?Math.abs(a-previousOff[MON[i].id]-7)-Math.abs(b-previousOff[MON[i].id]-7):0)||Number(!!G[a])-Number(!!G[b])||((a-w+i+Math.floor(w/7))%6)-((b-w+i+Math.floor(w/7))%6));
    if(candidates.length)off[MON[i].id]=candidates[0];else warnings.push(fd(w)+': sem folga definida para '+names[i]);
   }
-  let plan={collective,off};const old=saved[w];if(old){const valid=old.collective>=escStart&&!feriado(old.collective)&&days.includes(old.collective)&&(old.collective===collective||!escHasCadastro(old.collective))&&!Object.values(DB.P).includes(old.collective)&&Object.entries(old.off||{}).every(([id,t])=>{const i=MON.findIndex(v=>String(v.id)===id);return i>=0&&days.includes(t)&&t!==old.collective&&escAllowed(i,t)});if(valid)plan=old;else warnings.push('Troca anterior inválida na semana de '+fd(w)+'.')}
+  let plan={collective,off,revision:2};const old=saved[w];if(old&&(!(w===fixedWeek||w===revisedWeek)||old.revision===2)){const valid=old.collective>=escStart&&!feriado(old.collective)&&days.includes(old.collective)&&(old.collective===collective||!escHasCadastro(old.collective))&&Object.entries(old.off||{}).every(([id,t])=>{const i=MON.findIndex(v=>String(v.id)===id);return i>=0&&days.includes(t)&&t!==old.collective&&escAllowed(i,t)});if(valid)plan=old;else warnings.push('Troca anterior inválida na semana de '+fd(w)+'.')}
+  previousOff={...plan.off};
   escWeeks.set(w,plan);events.set(plan.collective,[{name:'Folga Coletiva',color:'#2fd0b0'}]);
   Object.entries(plan.off).forEach(([id,t])=>{const i=MON.findIndex(v=>String(v.id)===id);if(i<0)return;const colors=['#6fa8ff','#f5b95f','#c4a1ff','#ff8d9a','#4ade9a'];events.set(t,[...(events.get(t)||[]),{name:names[i],color:colors[i%colors.length]}])});
  }
@@ -1007,9 +1012,8 @@ $('eswap').onclick=async()=>{
  if(!v||v.slice(0,7)!==$('em').value){msg.textContent='Escolha uma data do mês exibido.';return}
  if(t<escStart){msg.textContent='A escala começa em 16/12/2026.';return}
  const w=t-(dt(t).getUTCDay()+6)%7,base=escWeeks.get(w);if(!base){msg.textContent='Escala indisponível.';return}
- const plan=JSON.parse(JSON.stringify(base)),collective=$('emon').value==='collective';
+ const plan=JSON.parse(JSON.stringify(base));plan.revision=2;const collective=$('emon').value==='collective';
  if(feriado(t)){msg.textContent='Não é permitido transferir folgas para feriados.';return}
- if(Object.values(DB.P).includes(t)){msg.textContent='Não é permitido folgar no início da rural prioritária.';return}
  if(collective){if(escHasCadastro(t)){msg.textContent='Não é permitido transferir a folga coletiva para a véspera de uma leitura atribuída.';return}if(t===plan.collective){msg.textContent='A folga coletiva já está nessa data.';return}
  const old=plan.collective,affected=Object.keys(plan.off).filter(id=>plan.off[id]===t);
  if(affected.some(id=>!escAllowed(MON.findIndex(v=>String(v.id)===id),old))){msg.textContent='A troca deixaria uma folga individual em data indisponível.';return}
