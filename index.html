@@ -554,7 +554,7 @@ function pdfCal(){
  let yy=head();const bottom=H-9,avail=bottom-yy;
  let s=1;while(s>.45&&rowsH(s).reduce((a,b)=>a+b,0)>avail)s=+(s-.02).toFixed(2);
  const hs=rowsH(s);
- const drawDay=(c,x,y0)=>{ // x: borda esquerda da célula; y0: topo da área de conteúdo
+ const drawDay=(c,x,y0,cellBottom)=>{ // x: borda esquerda da célula; y0: topo da área de conteúdo
   doc.setFont('helvetica','bold');doc.setFontSize(19*s);doc.setTextColor(0);doc.text(pad(dt(c.t).getUTCDate()),x+2,y0+7.4*s);
   if(!c.x){doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0,0,0);
    if(c.fe){doc.text('FERIADO',x+2,y0+15.5*s);doc.setFont('helvetica','normal');doc.setFontSize(6*s);doc.text(doc.splitTextToSize(c.fe,cw-4),x+2,y0+19*s)}
@@ -563,17 +563,19 @@ function pdfCal(){
   c.st.forEach(n=>{const k=c.x.k[n];mark(doc,k,x+3.2,ty-1.1*s,1.2*s);
    doc.setFont('helvetica','normal');doc.setFontSize(6.2*s);doc.setTextColor(0);doc.text('etapa:',x+5.6,ty);const lw=doc.getTextWidth('etapa:');
    doc.setFont('helvetica',k==='p'?'bold':'normal');doc.setFontSize(7.4*s);doc.text(pad(n),x+5.6+lw+1.2,ty);ty+=3.8*s});
-  ty+=1.1*s;const bh=((c.ml.length-1)*3.3+4.7)*s;
+  const bh=((c.ml.length-1)*3.3+4.7)*s;
   doc.setFont('helvetica','bold');doc.setFontSize(7*s);doc.setTextColor(0);
-  const cx=x+cw/2,bw=Math.min(cw-2,Math.max(...c.ml.map(l=>doc.getTextWidth(l)),0)+4*s);
-  doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.roundedRect(cx-bw/2,ty-3.2*s,bw,bh,1,1,'S');
-  c.ml.forEach((l,j)=>doc.text(l,cx,ty+j*3.3*s,{align:'center'}))};
+  const cx=x+cw/2,bw=cw-3;
+  const upper=ty-3.8*s+1.2*s,lower=cellBottom-1.2;
+  const boxY=upper+Math.max(0,(lower-upper-bh)/2);
+  doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.roundedRect(cx-bw/2,boxY,bw,bh,1,1,'S');
+  c.ml.forEach((l,j)=>doc.text(l,cx,boxY+bh/2+(j-(c.ml.length-1)/2)*3.3*s,{align:'center',baseline:'middle'}))};
  rows.forEach((row,ri)=>{const h=hs[ri],bd=bandOf(row,s);
   if(yy+h>bottom+.5){doc.addPage();yy=head()}
   // fundo da linha: células em branco/comuns com grade preta fina
   for(let c=0;c<7;c++){doc.setDrawColor(0,0,0);doc.setFillColor(255,255,255);doc.setLineWidth(.2);doc.rect(mg+c*cw,yy,cw,h,'FD')}
   row.forEach(sg=>{
-   if(!sg.ts){if(sg.t==null)return;drawDay(info(sg.t,s,false),mg+sg.col*cw,yy+bd);return}
+   if(!sg.ts){if(sg.t==null)return;drawDay(info(sg.t,s,false),mg+sg.col*cw,yy+bd,yy+h);return}
    // bloco mesclado: faixa escura com "● etapa NN" (ou "✱ etapa NN" nas continuações), cantos arredondados
    const x0=mg+sg.col*cw,bx=x0+(sg.openL?0:.8),bw=sg.span*cw-(sg.openL?0:.8)-(sg.openR?0:.8),by=yy+.8,bh=h-1.6;
    doc.setFillColor(255,255,255);doc.rect(bx,by,bw,bh,'F');
@@ -587,7 +589,7 @@ function pdfCal(){
    doc.setTextColor(0,0,0);
    sg.ts.forEach((t,i)=>{const sx=mg+(sg.col+i)*cw;
     if(i>0){doc.setDrawColor(0,0,0);doc.setLineWidth(.25);doc.setLineDashPattern([.9,.9],0);doc.line(sx,by+bd,sx,by+bh);doc.setLineDashPattern([],0)}
-    drawDay(info(t,s,true),sx,yy+bd)});
+    drawDay(info(t,s,true),sx,yy+bd,by+bh)});
    doc.setDrawColor(0,0,0);doc.setLineWidth(.55);strokeBlk(doc,bx,by,bw,bh,2.6,sg.openL,sg.openR)});
   doc.setDrawColor(0,0,0);doc.setLineWidth(.2);doc.line(mg,yy,mg,yy+h);doc.line(W-mg,yy,W-mg,yy+h);
   yy+=h});
