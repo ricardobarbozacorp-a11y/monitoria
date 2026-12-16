@@ -994,7 +994,7 @@ function renderEsc(){
   const stages=!out&&!sunday&&G[t]?[...new Set([...G[t].e,...(escCT[t]?[escCT[t]]:[])])].sort((a,b)=>a-b):[];
   const stageText=stages.length?(stages.length>1?'etapas ':'etapa ')+stages.map(pad).join(', ').replace(/, ([^,]+)$/,' e $1'):'';
   const ev=out||t<escStart?[]:[...(events.get(t)||[])];
-  if(!out&&t>=escStart){const f=feriado(t);if(f)ev.unshift({name:'Feriado · '+f,color:'#ff7d61'});else if(!sunday&&!G[t])ev.push({name:'Furo de calendário',color:'#f5b95f'});}
+  if(!out&&t>=escStart){const f=feriado(t);if(f)ev.unshift({name:'Feriado · '+f,color:'#ff7d61'});else if(!sunday&&!G[t])ev.unshift({name:'Furo de calendário',color:'#f5b95f'});}
   const special=e=>e.name==='Folga Coletiva'||e.name==='Furo de calendário'||e.name.startsWith('Feriado · ');
   const hasSpecial=ev.some(special);
   html+='<div class="eday'+(out?' outside':'')+'">'+(!hasSpecial||stageText?'<div class="esc-stages">'+(!hasSpecial?'<b>'+date+'</b>':'')+(stageText?' '+esc(stageText):'')+'</div>':'')+ev.map(e=>'<div class="event" style="--event:'+e.color+'">'+(special(e)?'<b class="event-date">'+date+'</b>':'')+'<span class="event-name">'+esc(e.name)+'</span></div>').join('')+'</div>';
